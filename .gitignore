@@ -1,0 +1,7 @@
+.env
+*.zip
+*.db
+*.db-journal
+*.log
+*.bak
+__pycache__/
