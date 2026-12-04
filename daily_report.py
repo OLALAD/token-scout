@@ -1,0 +1,56 @@
+"""
+Sends the results report to Telegram once a day (around 20:00 Lagos time).
+Used by the cloud runner, where you can't open a terminal to run report.py yourself.
+"""
+import html
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+
+import requests
+
+TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+CHAT = os.getenv("TELEGRAM_CHAT_ID")
+SEND_HOUR = 20
+
+db = sqlite3.connect("tokens.db", timeout=30)
+db.execute("CREATE TABLE IF NOT EXISTS daily_sent (day TEXT PRIMARY KEY)")
+today = time.strftime("%Y-%m-%d")
+force = os.getenv("FORCE") == "1"
+
+if not force:
+    if time.localtime().tm_hour != SEND_HOUR:
+        raise SystemExit("not report time")
+    if db.execute("SELECT 1 FROM daily_sent WHERE day = ?", (today,)).fetchone():
+        raise SystemExit("already sent today")
+
+
+def run(script, *args):
+    try:
+        r = subprocess.run([sys.executable, script, *args], capture_output=True,
+                           text=True, timeout=120)
+        return (r.stdout or "") + (r.stderr or "")
+    except Exception as e:
+        return f"({script} failed: {type(e).__name__})"
+
+
+parts = [
+    "DAILY REPORT " + time.strftime("%Y-%m-%d"),
+    run("report.py").split("EARLY-LAUNCH ALERTS")[0][-2500:],
+    run("shadow.py")[:1200],
+]
+body = "\n".join(p for p in parts if p)[:3800]
+
+if not TOKEN or not CHAT:
+    print(body)
+    raise SystemExit("no Telegram settings")
+
+r = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+                  data={"chat_id": CHAT, "parse_mode": "HTML",
+                        "text": "<pre>" + html.escape(body) + "</pre>"}, timeout=20)
+print("telegram:", r.status_code)
+if r.status_code == 200 and not force:
+    db.execute("INSERT OR IGNORE INTO daily_sent VALUES (?)", (today,))
+    db.commit()

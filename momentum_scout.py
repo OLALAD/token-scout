@@ -1,0 +1,480 @@
+"""
+Momentum scanner: looks for tokens that have survived their first hour and are
+still gaining momentum, at any market cap, on Solana, Base, BNB Chain and
+Ethereum. Uses free GeckoTerminal trending lists, then filters, scores,
+checks safety and sends Telegram alerts. Every candidate is logged so results
+can be measured later.
+"""
+from shadow import shadow_log
+import calendar
+from dupes import same_symbol_count, larger_same_symbol
+from nearmiss import log_near_miss
+import os
+import sqlite3
+import time
+from collections import Counter
+
+import requests
+from dotenv import load_dotenv
+
+import holders
+from narrative import match_token
+
+load_dotenv()
+
+DB_FILE = "tokens.db"
+GT = "https://api.geckoterminal.com/api/v2"
+GT_HEADERS = {"Accept": "application/json;version=20230302"}
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+
+NETWORKS = {"solana": None, "base": 8453, "bsc": 56, "eth": 1}   # name -> chain id
+DEX_SLUG = {"solana": "solana", "base": "base", "bsc": "bsc", "eth": "ethereum"}
+CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
+               "eth": "Ethereum"}
+DURATIONS = ("1h", "6h")
+
+CYCLE_EVERY = 300        # seconds between cycles
+CALL_GAP = 8             # seconds between GeckoTerminal calls (free rate limit)
+
+# --- which tokens are considered at all ---
+MIN_AGE_HOURS = 1
+MAX_AGE_DAYS = 30
+MIN_MCAP = 20_000
+MAX_MCAP = 50_000_000
+MIN_LIQUIDITY = 15_000
+QUOTES = {"SOL", "WSOL", "WETH", "ETH", "WBNB", "BNB", "USDC", "USDT", "USDBC", "DAI", "FDUSD"}; STABLES = {"USDC", "USDT", "USDBC", "DAI", "FDUSD"}
+
+# --- activity and crowd quality, last hour ---
+MIN_TRADES_1H = 40
+MIN_BUYERS_1H = 25
+MIN_BUY_RATIO = 0.50
+MIN_DIVERSITY = 0.20     # unique buyers divided by number of buys
+MIN_AVG_TRADE = 3.0      # dollars per trade, filters dust-spam volume
+
+# --- momentum ---
+MIN_CHANGE_1H = 5        # percent
+MAX_CHANGE_24H = 1000    # percent, above this = overextended or a data glitch
+
+MIN_SCORE = 60
+MAX_RISK = 60
+REALERT_AFTER = 12 * 3600
+
+db = sqlite3.connect(DB_FILE, timeout=30)
+db.execute(
+    """CREATE TABLE IF NOT EXISTS momentum_log (
+        chain TEXT, pool TEXT, symbol TEXT, ts REAL, score REAL, risk REAL,
+        price_usd REAL, fdv REAL, liquidity REAL
+    )"""
+)
+db.execute(
+    """CREATE TABLE IF NOT EXISTS momentum_alerts (
+        chain TEXT, pool TEXT, symbol TEXT, token TEXT, sent_at REAL,
+        score REAL, risk REAL, price_usd REAL, fdv REAL
+    )"""
+)
+db.commit()
+
+_security_cache = {}
+
+
+def clamp(x):
+    return max(0.0, min(1.0, x))
+
+
+def num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def get_json(url, params=None):
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers=GT_HEADERS, params=params, timeout=20)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 429:
+                print("GeckoTerminal rate limit reached, waiting 30s...")
+                time.sleep(30)
+            else:
+                print("GeckoTerminal status:", r.status_code)
+        except Exception as e:
+            print("Request failed:", type(e).__name__)
+        time.sleep(2 ** attempt)
+    return None
+
+
+def send_telegram(text):
+    if not BOT_TOKEN or not CHAT_ID:
+        return None  # not configured
+    for attempt in range(3):
+        try:
+            r = requests.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+                json={"chat_id": CHAT_ID, "text": text,
+                      "disable_web_page_preview": True},
+                timeout=15,
+            )
+            if r.ok:
+                return True
+            print("Telegram error:", r.status_code)
+        except Exception as e:
+            # only the error type is printed, so the bot token is never shown
+            print("Telegram send failed:", type(e).__name__)
+        time.sleep(2 ** attempt)
+    return False
+
+
+# ---------------------------------------------------------------- safety
+def solana_holder_check(mint):
+    """The largest holder is assumed to be the liquidity pool and is ignored."""
+    try:
+        owners = holders.get_balances(mint)
+    except Exception as e:
+        print("Holder check failed:", type(e).__name__)
+        return True, "", "Holder check unavailable"
+    balances = sorted(owners.values(), reverse=True)
+    total = sum(balances)
+    if total == 0:
+        return False, "no holders found", ""
+    rest = balances[1:]
+    n = len(rest)
+    top1 = rest[0] / total * 100 if rest else 0
+    top5 = sum(rest[:5]) / total * 100
+    summary = (f"Holders: {n}, top wallet {top1:.1f}% of supply, "
+               f"top 5 wallets {top5:.1f}% (liquidity pool excluded)")
+    if n < 100:
+        return False, f"only {n} holders", summary
+    if top1 > 10:
+        return False, f"top wallet holds {top1:.1f}%", summary
+    if top5 > 30:
+        return False, f"top 5 wallets hold {top5:.1f}%", summary
+    return True, "", summary
+
+
+def evm_security_check(network, token):
+    try:
+        r = requests.get(
+            f"https://api.gopluslabs.io/api/v1/token_security/{NETWORKS[network]}",
+            params={"contract_addresses": token}, timeout=20)
+        r.raise_for_status()
+        info = (r.json().get("result") or {}).get(token.lower()) or {}
+    except Exception as e:
+        print("Security check failed:", type(e).__name__)
+        return True, "", "Security check unavailable"
+    if not info:
+        return True, "", "Security data not available for this token"
+
+    buy_tax = num(info.get("buy_tax"))
+    sell_tax = num(info.get("sell_tax"))
+    holder_count = int(num(info.get("holder_count")))
+    honeypot = "yes" if info.get("is_honeypot") == "1" else "no"
+    verified = "verified" if info.get("is_open_source") == "1" else "NOT verified"
+    summary = (f"Security: honeypot {honeypot}, buy tax {buy_tax * 100:.0f}%, "
+               f"sell tax {sell_tax * 100:.0f}%, contract {verified}, "
+               f"holders {holder_count}")
+
+    if info.get("is_honeypot") == "1":
+        return False, "honeypot", summary
+    if info.get("cannot_sell_all") == "1":
+        return False, "cannot sell all tokens", summary
+    if sell_tax > 0.10 or buy_tax > 0.10:
+        return False, (f"high tax (buy {buy_tax * 100:.0f}%, "
+                       f"sell {sell_tax * 100:.0f}%)"), summary
+    if holder_count and holder_count < 100:
+        return False, f"only {holder_count} holders", summary
+    return True, "", summary
+
+
+def security_check(network, token):
+    key = (network, token.lower())
+    cached = _security_cache.get(key)
+    if cached and time.time() - cached[0] < 900:
+        return cached[1]
+    if network == "solana":
+        result = solana_holder_check(token)
+    else:
+        result = evm_security_check(network, token)
+    _security_cache[key] = (time.time(), result)
+    return result
+
+
+# ---------------------------------------------------------------- scoring
+def assess(a):
+    """Returns (info, None) if the pool passes the filters, else (None, reason)."""
+    name = a.get("name") or "?"
+    parts = name.split(" / ")
+    symbol = parts[0]
+    quote = parts[1].split()[0].upper() if len(parts) > 1 else ""
+    if quote not in QUOTES:
+        return None, "pair"
+
+    try:
+        created = calendar.timegm(
+            time.strptime(a["pool_created_at"], "%Y-%m-%dT%H:%M:%SZ"))
+    except (KeyError, ValueError, TypeError):
+        return None, "age"
+    age_h = (time.time() - created) / 3600
+    if age_h < MIN_AGE_HOURS or age_h > MAX_AGE_DAYS * 24:
+        return None, "age"
+
+    fdv = num(a.get("fdv_usd"))
+    liq = num(a.get("reserve_in_usd"))
+    if not (MIN_MCAP <= fdv <= MAX_MCAP):
+        return None, "mcap"
+    if liq < (30_000 if quote in STABLES else MIN_LIQUIDITY):
+        return None, "liquidity"
+
+    tx = (a.get("transactions") or {}).get("h1") or {}
+    buys = int(tx.get("buys") or 0)
+    sells = int(tx.get("sells") or 0)
+    buyers = int(tx.get("buyers") or 0)
+    trades = buys + sells
+    vols = a.get("volume_usd") or {}
+    vol1 = num(vols.get("h1"))
+    vol24 = num(vols.get("h24"))
+    pc = a.get("price_change_percentage") or {}
+    h1, h6, h24 = num(pc.get("h1")), num(pc.get("h6")), num(pc.get("h24"))
+
+    if trades < MIN_TRADES_1H or buyers < max(40 if quote in STABLES else MIN_BUYERS_1H, min(150, int(fdv / 100000))):
+        return None, "activity"
+    buy_ratio = buys / trades
+    if buy_ratio < MIN_BUY_RATIO:
+        return None, "sell pressure"
+    diversity = buyers / buys if buys else 0
+    if diversity < MIN_DIVERSITY:
+        return None, "few wallets"
+    if vol1 / trades < MIN_AVG_TRADE:
+        return None, "dust trades"
+    if h1 < MIN_CHANGE_1H:
+        return None, "no momentum"
+    if h24 > MAX_CHANGE_24H:
+        return None, "overextended"
+
+    reasons = []
+    momentum = clamp(h1 / 25) * 20 + clamp(h6 / 50) * 15
+    reasons.append(f"Price {h1:+.0f}% in 1h, {h6:+.0f}% in 6h, {h24:+.0f}% in 24h")
+    sustained = 10 if (h1 > 0 and h6 > 0 and h24 > 0) else 0
+    if sustained:
+        reasons.append("Rising across all three time windows")
+
+    volume_pts = clamp((vol1 / liq) / 0.5) * 15
+    reasons.append(f"1h volume ${vol1:,.0f} ({vol1 / liq * 100:.0f}% of liquidity)")
+
+    avg_hourly = vol24 / 24 if vol24 else 0
+    accel = vol1 / avg_hourly if avg_hourly else 0
+    accel_pts = clamp((accel - 1) / 2) * 10
+    if accel > 1.5:
+        reasons.append(f"Volume running {accel:.1f}x its 24h hourly average")
+
+    crowd_pts = clamp(buyers / 100) * 10
+    reasons.append(f"{buyers} unique buyers in 1h, {buys} buys / {sells} sells")
+    pressure_pts = clamp((buy_ratio - 0.5) / 0.2) * 10
+    depth_pts = clamp(liq / 100000) * 10
+
+    score = (momentum + sustained + volume_pts + accel_pts
+             + crowd_pts + pressure_pts + depth_pts)
+
+    risk = 30
+    if liq and fdv / liq > 50:
+        risk += 20
+        reasons.append('Warning: market cap is over 50x liquidity, very thin pool')
+    if liq and fdv / liq > 10:
+        risk += 20
+        reasons.append("Warning: liquidity is thin compared with market cap")
+    if age_h < 6:
+        risk += 20
+        reasons.append("Warning: under 6 hours old")
+    if h24 > 500:
+        risk += 20
+        reasons.append(f"Warning: already up {h24:.0f}% in 24h, late entry risk")
+
+    return {
+        "symbol": symbol, "age_h": age_h, "fdv": fdv, "liq": liq,
+        "buys": buys, "sells": sells, "buyers": buyers, "vol1": vol1,
+        "h1": h1, "h6": h6, "h24": h24,
+        "price": num(a.get("base_token_price_usd")),
+        "score": score, "risk": risk, "reasons": reasons,
+    }, None
+
+
+def build_alert(network, pool, token, i):
+    if i["age_h"] < 48:
+        age = f"{i['age_h']:.0f} hours"
+    else:
+        age = f"{i['age_h'] / 24:.1f} days"
+    lines = [
+        f"{i.get('label', 'MOMENTUM TOKEN')}: {i['symbol']}",
+        f"Chain: {CHAIN_LABEL[network]}",
+        f"Market cap: ${i['fdv']:,.0f}",
+        f"Liquidity: ${i['liq']:,.0f}",
+        f"Age: {age}",
+        f"Price change: {i['h1']:+.0f}% 1h | {i['h6']:+.0f}% 6h | {i['h24']:+.0f}% 24h",
+        f"1h volume: ${i['vol1']:,.0f} | buys/sells: {i['buys']}/{i['sells']} "
+        f"| unique buyers: {i['buyers']}",
+        f"Opportunity score: {i['score']}/100",
+        f"Risk score: {i['risk']}/100 (higher = riskier)",
+        "",
+        "Why:",
+    ]
+    lines += [f" - {r}" for r in i["reasons"]]
+    lines += [
+        "",
+        f"Contract: {token}",
+        f"DexScreener: https://dexscreener.com/{DEX_SLUG[network]}/{pool}",
+        "",
+        "Momentum can reverse fast. Most tokens fail. Not financial advice.",
+    ]
+    return "\n".join(lines)
+
+
+def one_cycle():
+    now = time.time()
+    candidates = []
+    alerts = 0
+
+    for network in NETWORKS:
+        pools = {}
+        for dur in DURATIONS:
+            data = get_json(f"{GT}/networks/{network}/trending_pools",
+                            {"duration": dur})
+            time.sleep(CALL_GAP)
+            if not data:
+                continue
+            for p in data.get("data", []):
+                a = p.get("attributes") or {}
+                if a.get("address"):
+                    pools[a["address"]] = (p, a)
+
+        lowcap = set()
+        if network == 'solana':
+            for sort in ('h24_volume_usd_desc', 'h24_tx_count_desc'):
+                data = get_json(f"{GT}/networks/solana/dexes/pumpswap/pools", {'sort': sort})
+                time.sleep(CALL_GAP)
+                if not data:
+                    continue
+                for p in data.get('data', []):
+                    a = p.get('attributes') or {}
+                    if a.get('address') and a['address'] not in pools:
+                        pools[a['address']] = (p, a)
+                        lowcap.add(a['address'])
+        rejected = Counter()
+        passed = 0
+        for pool, (p, a) in pools.items():
+            info, reason = assess(a)
+            if reason:
+                rejected[reason] += 1
+                log_near_miss(db, network, pool, a, reason, now)
+                continue
+            try:
+                token = p["relationships"]["base_token"]["data"]["id"].split("_", 1)[1]
+            except (KeyError, TypeError, IndexError):
+                rejected["no token id"] += 1
+                continue
+            lane = 'LOW-CAP' if pool in lowcap else 'MOMENTUM'
+            if lane == 'LOW-CAP' and (info['fdv'] > 100000 or info['age_h'] < 3 or info['buyers'] < 60):
+                rejected['lowcap rules'] += 1
+                continue
+            info['label'] = lane + ' TOKEN'
+            passed += 1
+
+            hits = match_token(info["symbol"], info["symbol"])
+            trend_sources = {s for s, k in hits if s != "coingecko"}
+            if trend_sources:
+                info["score"] = min(100, info["score"] + 10 * len(trend_sources))
+                info["reasons"].append(
+                    "Narrative: trending as "
+                    + ", ".join(k for s, k in hits if s != "coingecko"))
+            if any(s == "coingecko" for s, k in hits):
+                info["risk"] = min(100, info["risk"] + 15)
+                info["reasons"].append(
+                    "Warning: name matches a trending CoinGecko coin, possible copycat")
+
+            info["score"] = round(info["score"])
+            info["risk"] = min(100, round(info["risk"]))
+
+            db.execute("INSERT INTO momentum_log VALUES (?,?,?,?,?,?,?,?,?)",
+                       (network, pool, info["symbol"], now, info["score"],
+                        info["risk"], info["price"], info["fdv"], info["liq"]))
+            candidates.append((info["score"], info["risk"], network, info))
+
+            last = db.execute(
+                "SELECT MAX(sent_at) FROM momentum_alerts WHERE chain = ? AND pool = ?",
+                (network, pool)).fetchone()[0]
+            recently = last is not None and now - last < REALERT_AFTER
+            if info["score"] >= MIN_SCORE and info["risk"] > MAX_RISK and not recently:
+                shadow_log(db, network, pool, info, "risk above limit", now)
+            if info["score"] >= MIN_SCORE and info["risk"] <= MAX_RISK and not recently:
+                dup = larger_same_symbol(network, info['symbol'], token, info['liq'])
+                if dup >= 1:
+                    info['risk'] = min(100, info['risk'] + 15)
+                    info['reasons'].append(f'Warning: {dup} larger token(s) on this chain use the same name')
+                    if info['risk'] > MAX_RISK:
+                        print('(skipped ' + info['symbol'] + ': same name as ' + str(dup) + ' larger token(s))')
+                        continue
+                from washcheck import wash_check
+                time.sleep(CALL_GAP)
+                bad, wnote = wash_check(network, pool)
+                if bad:
+                    shadow_log(db, network, pool, info, "bot-like buying", now)
+                    print("(skipped " + info["symbol"] + ": bot-like buying, " + wnote + ")")
+                    continue
+                if info["fdv"] > 0 and info["liq"] > info["fdv"]:
+                    if info["risk"] + 15 > MAX_RISK:
+                        shadow_log(db, network, pool, info, "liquidity above market cap", now)
+                        print("(skipped " + info["symbol"] + ": liquidity is above market cap)")
+                        continue
+                    info["risk"] += 15
+                    info["reasons"].append("Warning: liquidity is larger than market cap")
+                ok, why, summary = security_check(network, token)
+                if not ok:
+                    shadow_log(db, network, pool, info, "security check", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": " + why + ")")
+                    continue
+                if summary:
+                    info["reasons"].append(summary)
+                text = build_alert(network, pool, token, info)
+                sent = send_telegram(text)
+                if sent is None:
+                    print("\n" + text + "\n")
+                if sent is not False:
+                    db.execute(
+                        "INSERT INTO momentum_alerts VALUES (?,?,?,?,?,?,?,?,?)",
+                        (network, pool, info["symbol"], token, now, info["score"],
+                         info["risk"], info["price"], info["fdv"]))
+                    alerts += 1
+                    print(f"*** ALERT: {info['symbol']} on {network} "
+                          f"score {info['score']} risk {info['risk']}")
+
+        db.commit()
+        print(f"[{network}] {len(pools)} trending pools | {passed} passed filters | "
+              f"rejected: {dict(rejected)}")
+
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    print(f"\n--- Momentum cycle done | {len(candidates)} candidates | {alerts} alerts ---")
+    for score, risk, network, i in candidates[:5]:
+        print(f"   {i['symbol']} [{network}] | score {score} risk {risk} | "
+              f"mcap ${i['fdv']:,.0f} | liq ${i['liq']:,.0f} | "
+              f"1h {i['h1']:+.0f}% 6h {i['h6']:+.0f}% 24h {i['h24']:+.0f}% | "
+              f"buyers {i['buyers']}")
+    if not candidates:
+        print("   (no token passed all filters this cycle)")
+
+
+print("Momentum scanner started (Solana, Base, BNB Chain, Ethereum). "
+      "Press CTRL + C to stop.")
+try:
+    while True:
+        one_cycle()
+        print()
+        time.sleep(CYCLE_EVERY)
+except KeyboardInterrupt:
+    print("\nStopped.")
+
+
+
+
+
+

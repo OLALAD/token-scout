@@ -1,0 +1,173 @@
+import sqlite3
+import time
+
+import requests
+import os
+from dotenv import load_dotenv
+
+load_dotenv('.env')
+
+DB_FILE = "tokens.db"
+GT = "https://api.geckoterminal.com/api/v2"
+HEADERS = {"Accept": "application/json;version=20230302"}
+
+EVERY = 180
+FOLLOW_FOR = 48 * 3600
+CALL_GAP = 8
+
+db = sqlite3.connect(DB_FILE, timeout=30)
+db.execute(
+    """CREATE TABLE IF NOT EXISTS alert_prices (
+        chain TEXT, pool TEXT, ts REAL, price_usd REAL, fdv REAL, liquidity REAL
+    )"""
+)
+db.execute(
+    """CREATE TABLE IF NOT EXISTS momentum_alerts (
+        chain TEXT, pool TEXT, symbol TEXT, token TEXT, sent_at REAL,
+        score REAL, risk REAL, price_usd REAL, fdv REAL
+    )"""
+)
+db.execute(
+    "CREATE TABLE IF NOT EXISTS exit_warnings (chain TEXT, pool TEXT, kind TEXT, "
+    "sent_at REAL, PRIMARY KEY (chain, pool, kind))"
+)
+db.commit()
+
+
+def num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def get_json(url):
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=20)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 429:
+                print("GeckoTerminal rate limit reached, waiting 30s...")
+                time.sleep(30)
+            else:
+                print("GeckoTerminal status:", r.status_code)
+        except Exception as e:
+            print("Request failed:", type(e).__name__)
+        time.sleep(2 ** attempt)
+    return None
+
+
+def send_telegram(text):
+    token = os.getenv("TELEGRAM_BOT_TOKEN")
+    chat = os.getenv("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        print(text)
+        return False
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                          data={"chat_id": chat, "text": text,
+                                "disable_web_page_preview": "true"}, timeout=20)
+        return r.status_code == 200
+    except Exception as e:
+        print("telegram failed:", type(e).__name__)
+        return False
+
+
+DEX_SLUG = {"solana": "solana", "eth": "ethereum", "base": "base", "bsc": "bsc"}
+WARN_WINDOW = 24 * 3600
+
+
+def pct(a, b):
+    return (a / b - 1) * 100 if b else 0.0
+
+
+def check_exits(now):
+    alerts = db.execute(
+        "SELECT chain, pool, symbol, sent_at, price_usd FROM momentum_alerts "
+        "WHERE sent_at > ?", (now - WARN_WINDOW,)).fetchall()
+    for chain, pool, symbol, sent_at, entry in alerts:
+        if not entry:
+            continue
+        rows = db.execute(
+            "SELECT price_usd, liquidity FROM alert_prices WHERE chain = ? AND pool = ? "
+            "AND ts >= ? ORDER BY ts", (chain, pool, sent_at)).fetchall()
+        prices = [r[0] for r in rows if r[0]]
+        if not prices:
+            continue
+        cur = prices[-1]
+        peak = max([entry] + prices)
+        liqs = [r[1] for r in rows if r[1]]
+        liq_now = liqs[-1] if liqs else 0
+        liq_peak = max(liqs) if liqs else 0
+        checks = []
+        if cur <= peak * 0.5:
+            checks.append(("drop50", "down 50% or more from its peak since the alert"))
+        elif cur <= peak * 0.75:
+            checks.append(("drop25", "down 25% or more from its peak since the alert"))
+        if liq_peak and liq_now <= liq_peak * 0.7:
+            checks.append(("liq30", "liquidity fell 30% or more"))
+        for kind, why in checks:
+            done = db.execute(
+                "SELECT 1 FROM exit_warnings WHERE chain = ? AND pool = ? AND kind = ?",
+                (chain, pool, kind)).fetchone()
+            if done:
+                continue
+            text = (f"EXIT WARNING: {symbol} ({chain})\n"
+                    f"Reason: {why}\n"
+                    f"Since alert: {pct(cur, entry):+.0f}% | Best point: {pct(peak, entry):+.0f}%\n"
+                    f"From peak: {pct(cur, peak):+.0f}%\n"
+                    f"Liquidity: ${liq_now:,.0f} (highest seen ${liq_peak:,.0f})\n"
+                    f"DexScreener: https://dexscreener.com/{DEX_SLUG.get(chain, chain)}/{pool}\n\n"
+                    "This is a warning, not advice. Prices can fall further or recover.")
+            if send_telegram(text):
+                db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
+                           (chain, pool, kind, now))
+                if kind == "drop50":
+                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
+                               (chain, pool, "drop25", now))
+                db.commit()
+                print(f"  exit warning sent: {symbol} ({kind})")
+
+
+def one_round():
+    now = time.time()
+    rows = db.execute(
+        "SELECT DISTINCT chain, pool FROM momentum_alerts WHERE sent_at > ?",
+        (now - FOLLOW_FOR,),
+    ).fetchall()
+
+    by_chain = {}
+    for chain, pool in rows:
+        by_chain.setdefault(chain, []).append(pool)
+
+    saved = 0
+    for chain, pools in by_chain.items():
+        for i in range(0, len(pools), 30):
+            batch = pools[i:i + 30]
+            data = get_json(f"{GT}/networks/{chain}/pools/multi/" + ",".join(batch))
+            time.sleep(CALL_GAP)
+            if not data:
+                continue
+            for p in data.get("data", []):
+                a = p.get("attributes") or {}
+                if not a.get("address"):
+                    continue
+                db.execute(
+                    "INSERT INTO alert_prices VALUES (?,?,?,?,?,?)",
+                    (chain, a["address"], now, num(a.get("base_token_price_usd")),
+                     num(a.get("fdv_usd")), num(a.get("reserve_in_usd"))))
+                saved += 1
+    db.commit()
+    check_exits(now)
+    print(f"{time.strftime('%H:%M:%S')} following {len(rows)} alerted pools, "
+          f"saved {saved} prices")
+
+
+print("Alert follower started. Press CTRL + C to stop.")
+try:
+    while True:
+        one_round()
+        time.sleep(EVERY)
+except KeyboardInterrupt:
+    print("\nStopped.")
