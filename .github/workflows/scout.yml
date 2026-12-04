@@ -10,6 +10,10 @@ concurrency:
   group: token-scout
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   scout:
     runs-on: ubuntu-latest
@@ -59,3 +63,9 @@ jobs:
         with:
           path: tokens.db*
           key: db-${{ github.run_id }}
+
+      - name: Start the next run (so scanning never stops)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run scout.yml --ref main -R ${{ github.repository }} || true
