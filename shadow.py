@@ -91,7 +91,31 @@ def follow():
                                     num(a.get("fdv_usd")), num(a.get("reserve_in_usd"))))
                         saved += 1
         db.commit()
-        print(f"{time.strftime('%H:%M:%S')} shadow: following {len(rows)} skipped pools, saved {saved}")
+        saved_c = 0
+        try:
+            import candidates
+            due = candidates.due_pools(db, now)
+            by_c = {}
+            for chain, pool in due:
+                by_c.setdefault(chain, []).append(pool)
+            for chain, pools in by_c.items():
+                for i in range(0, len(pools), 30):
+                    data = get_json(f"{GT}/networks/{chain}/pools/multi/" + ",".join(pools[i:i + 30]))
+                    time.sleep(CALL_GAP)
+                    if not data:
+                        continue
+                    for p in data.get("data", []):
+                        a = p.get("attributes") or {}
+                        if a.get("address"):
+                            db.execute("INSERT INTO candidate_prices VALUES (?,?,?,?,?,?)",
+                                       (chain, a["address"], now, num(a.get("base_token_price_usd")),
+                                        num(a.get("fdv_usd")), num(a.get("reserve_in_usd"))))
+                            saved_c += 1
+            db.commit()
+        except Exception as e:
+            print("candidate follow failed:", type(e).__name__)
+        print(f"{time.strftime('%H:%M:%S')} shadow: following {len(rows)} skipped pools, saved {saved}; "
+              f"candidates priced: {saved_c}")
         time.sleep(EVERY)
 
 

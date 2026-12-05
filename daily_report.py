@@ -40,6 +40,7 @@ parts = [
     "DAILY REPORT " + time.strftime("%Y-%m-%d"),
     run("report.py").split("EARLY-LAUNCH ALERTS")[0][-2500:],
     run("shadow.py")[:1200],
+    run("candidates.py")[:1300],
 ]
 body = "\n".join(p for p in parts if p)[:3800]
 

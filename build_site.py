@@ -153,6 +153,29 @@ def summary_section():
             + "".join(rows) + f"</table></div><div class=\"sub\">{note}</div>")
 
 
+def candidates_section():
+    import candidates
+    db = ns["connect"]()
+    rows = candidates.report_data(db)
+    if not rows:
+        return ""
+    esc, pct_html = ns["esc"], ns["pct_html"]
+    trs = []
+    for r in rows:
+        cells = "".join(f'<td class="num">{pct_html(r[k]) if r[k] is not None else "-"}</td>'
+                        for k in ("m1", "m6", "m24"))
+        trs.append(f"<tr><td>{esc(r['reason'])}</td><td class=\"num\">{r['seen']}</td>"
+                   f"<td class=\"num\">{r['tracked']}</td>{cells}"
+                   f"<td class=\"num\">{r['ran2x']}</td><td class=\"num\">{r['dead']}</td></tr>")
+    return ("<h2>Everything the scanner looked at, and what happened after</h2>"
+            "<div class=\"box scroll\"><table><tr><th>Rejected for</th><th class=\"num\">Seen</th>"
+            "<th class=\"num\">Priced</th><th class=\"num\">1h</th><th class=\"num\">6h</th>"
+            "<th class=\"num\">24h</th><th class=\"num\">2x+</th><th class=\"num\">-70%</th></tr>"
+            + "".join(trs) + "</table></div><div class=\"sub\">Median price change after we first "
+            "saw each token (needs 3 or more per group). 2x+ = doubled at some point. -70% = fell 70% "
+            "or more at some point. This is how we check whether the filters are too strict or too loose.</div>")
+
+
 home_html = ns["home"]()
 try:
     summ = summary_section()
@@ -161,11 +184,12 @@ except Exception as e:
     summ = ""
 if summ:
     home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
-try:
-    extra = shadow_section()
-except Exception as e:
-    print("shadow section skipped:", type(e).__name__)
-    extra = ""
+extra = ""
+for fn in (shadow_section, candidates_section):
+    try:
+        extra += fn()
+    except Exception as e:
+        print(fn.__name__, "skipped:", type(e).__name__)
 if extra:
     home_html = home_html.replace('<div class="note">', extra + '<div class="note">', 1)
 home_html = re.sub(r'href="/coin/([^"/]+)/([^"/]+)"', r'href="coin/\1-\2.html"', home_html)

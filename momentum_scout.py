@@ -9,6 +9,7 @@ from shadow import shadow_log
 import calendar
 from dupes import same_symbol_count, larger_same_symbol
 from nearmiss import log_near_miss
+from candidates import log_candidate
 import os
 import sqlite3
 import time
@@ -367,6 +368,7 @@ def one_cycle():
             if reason:
                 rejected[reason] += 1
                 log_near_miss(db, network, pool, a, reason, now)
+                log_candidate(db, network, pool, a, reason, now)
                 continue
             try:
                 token = p["relationships"]["base_token"]["data"]["id"].split("_", 1)[1]
@@ -375,10 +377,12 @@ def one_cycle():
                 continue
             lane = 'LOW-CAP' if pool in lowcap else 'MOMENTUM'
             if lane == 'LOW-CAP' and (info['fdv'] > 100000 or info['age_h'] < 3 or info['buyers'] < 60):
+                log_candidate(db, network, pool, a, 'lowcap rules', now)
                 rejected['lowcap rules'] += 1
                 continue
             info['label'] = lane + ' TOKEN'
             passed += 1
+            log_candidate(db, network, pool, a, 'passed', now, info)
 
             hits = match_token(info["symbol"], info["symbol"])
             trend_sources = {s for s, k in hits if s != "coingecko"}
