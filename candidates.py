@@ -94,6 +94,7 @@ def outcomes(db):
     for chain, pool, sym, t0, reason, p0, fdv0, passed_at in cands:
         samples = db.execute("SELECT ts, price_usd FROM candidate_prices WHERE chain=? AND pool=? "
                              "AND price_usd > 0 AND ts > ? ORDER BY ts", (chain, pool, t0)).fetchall()
+        samples = [(t, p) for t, p in samples if not p0 or p / p0 < 300]   # ignore impossible jumps
         if not samples or not p0:
             out.append(dict(chain=chain, sym=sym, reason=reason, fdv0=fdv0, r={}, best=None,
                             worst=None, passed=bool(passed_at), n=0))

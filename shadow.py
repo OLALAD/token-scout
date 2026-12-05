@@ -134,6 +134,10 @@ def report():
         if not p0 or not px:
             groups.setdefault(reason, []).append((sym, fdv, None, None, None))
             continue
+        px = [(a, b) for a, b in px if a / p0 < 300]     # ignore impossible jumps (bad data)
+        if not px:
+            groups.setdefault(reason, []).append((sym, fdv, None, None, None))
+            continue
         best = max(a for a, _ in px) / p0
         last = px[-1][0] / p0
         liq_drop = (px[-1][1] / liq) if liq and px[-1][1] else None

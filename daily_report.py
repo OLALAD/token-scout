@@ -36,13 +36,21 @@ def run(script, *args):
         return f"({script} failed: {type(e).__name__})"
 
 
+def cut(text, limit):
+    """Shorten at a line boundary so no line is chopped in half."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit("\n", 1)[0] + "\n..."
+
+
 parts = [
     "DAILY REPORT " + time.strftime("%Y-%m-%d"),
-    run("report.py").split("EARLY-LAUNCH ALERTS")[0][-2500:],
-    run("shadow.py")[:1200],
-    run("candidates.py")[:1300],
+    cut(run("report.py").split("EARLY-LAUNCH ALERTS")[0], 2300),
+    cut(run("shadow.py"), 1000),
+    cut(run("candidates.py"), 1000),
 ]
-body = "\n".join(p for p in parts if p)[:3800]
+body = "\n\n".join(p for p in parts if p)[:3900]
 
 if not TOKEN or not CHAT:
     print(body)
