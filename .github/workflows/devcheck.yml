@@ -37,6 +37,8 @@ jobs:
           else
             python creator.py --recent
             python safety.py --recent
+            echo "=== compare with DexScreener ==="
+            python compare.py
             echo "=== controls: BONK and a made-up address ==="
             python safety.py DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 11111111111111111111111111111112
           fi
