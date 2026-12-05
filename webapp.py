@@ -153,11 +153,11 @@ def home():
             chips += '<span class="chip low">LOW-CAP</span>'
         if warns:
             chips += '<span class="chip warn">EXIT WARNING</span>'
-        cards.append(f"""<a class="card" href="/coin/{esc(chain)}/{esc(pool)}">
-<div class="top"><span class="name">{esc(symbol)}{chips}</span><span>{pct_html(latest)}</span></div>
+        cards.append(f"""<a class="card" href="/coin/{esc(chain)}/{esc(pool)}" data-chain="{esc(chain)}" data-pool="{esc(pool)}" data-entry="{entry or 0}">
+<div class="top"><span class="name">{esc(symbol)}{chips}</span><span class="live-pct">{pct_html(latest)}</span></div>
 <div class="row"><span>{esc(CHAIN_LABEL.get(chain, chain))}</span><span>{esc(when(sent_at))}</span></div>
 <div class="row"><span>Market cap at alert</span><span>{money(fdv)}</span></div>
-<div class="row"><span>Market cap now</span><span><b>{money(mcap_now)}</b></span></div>
+<div class="row"><span>Market cap now</span><span><b class="live-mcap">{money(mcap_now)}</b></span></div>
 <div class="row"><span>Best / worst since</span><span>{pct_html(best)} / {pct_html(worst)}</span></div>
 <div class="row"><span>Score / risk</span><span>{score:.0f} / {risk:.0f}</span></div></a>""")
     cards_html = "".join(cards) or '<div class="box muted">No alerts yet. They appear here automatically.</div>'
@@ -263,16 +263,17 @@ def coin(chain, pool):
     embed = (f"https://dexscreener.com/{slug}/{pool}"
              "?embed=1&theme=dark&trades=1&info=0")
     body = f"""<a href="/">&larr; {esc(APP_NAME)}</a>
+<div id="coinmeta" data-chain="{esc(chain)}" data-pool="{esc(pool)}" data-entry="{entry or 0}"></div>
 <h1 style="margin-top:8px">{esc(symbol)} <span class="muted" style="font-size:14px">{esc(CHAIN_LABEL.get(chain, chain))}</span></h1>
 <div class="sub">Alerted {esc(when(sent_at))} ({esc(ago(sent_at))}) &middot;
 <a href="https://dexscreener.com/{esc(slug)}/{esc(pool)}" target="_blank" rel="noopener">DexScreener</a> &middot;
 <a href="https://www.geckoterminal.com/{esc(chain)}/pools/{esc(pool)}" target="_blank" rel="noopener">GeckoTerminal</a></div>
 <div class="tiles">
 <div class="tile"><div class="v">{esc(price_fmt(entry))}</div><div class="l">price at alert</div></div>
-<div class="tile"><div class="v">{pct_html(latest)}</div><div class="l">change since alert (last check)</div></div>
+<div class="tile"><div class="v live-pct">{pct_html(latest)}</div><div class="l">change since alert</div></div>
 <div class="tile"><div class="v">{pct_html(best)} / {pct_html(worst)}</div><div class="l">best / worst recorded</div></div>
 <div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap at alert</div></div>
-<div class="tile"><div class="v">{money(mcap_now)}</div><div class="l">market cap now (last check)</div></div>
+<div class="tile"><div class="v live-mcap">{money(mcap_now)}</div><div class="l">market cap now</div></div>
 <div class="tile"><div class="v">{money(liq_now)}</div><div class="l">liquidity (peak {money(liq_peak)})</div></div>
 <div class="tile"><div class="v">{score:.0f} / {risk:.0f}</div><div class="l">score / risk at alert</div></div>
 </div>

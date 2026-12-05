@@ -12,14 +12,78 @@ import time
 src = open("webapp.py", encoding="utf-8").read()
 ns = {"__name__": "webapp_lib"}
 exec(compile(src.split("class Handler")[0], "webapp.py", "exec"), ns)
-ns["REFRESH"] = 120
+ns["REFRESH"] = 300
 
 OUT = "site"
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(OUT + "/coin")
 
 
+LIVE_JS = r'''
+<script>
+(function(){
+  var CH={solana:"solana",eth:"ethereum",base:"base",bsc:"bsc"};
+  var items=[].slice.call(document.querySelectorAll("[data-pool]"));
+  if(!items.length) return;
+  var bar=document.createElement("div");
+  bar.style.cssText="position:fixed;left:0;right:0;bottom:0;padding:6px 12px;font-size:12px;text-align:center;background:var(--card);border-top:1px solid var(--line);color:var(--muted)";
+  bar.textContent="Live prices: connecting...";
+  document.body.appendChild(bar);
+  function money(x){return x?"$"+Math.round(x).toLocaleString("en-US"):"-";}
+  function pct(c){var cls=c>0?"up":c<0?"down":"muted";return '<span class="'+cls+'">'+(c>0?"+":"")+Math.round(c)+"%</span>";}
+  function fetchChunk(chain,pools){
+    return fetch("https://api.dexscreener.com/latest/dex/pairs/"+CH[chain]+"/"+pools.join(","),{cache:"no-store"})
+      .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(j){return j.pairs||[];});
+  }
+  function apply(chain,pairs){
+    var n=0;
+    pairs.forEach(function(p){
+      var addr=String(p.pairAddress||"");
+      items.forEach(function(el){
+        if(el.dataset.chain!==chain) return;
+        var a=el.dataset.pool;
+        if(a!==addr && a.toLowerCase()!==addr.toLowerCase()) return;
+        var scope=el.classList.contains("card")?el:document;
+        var price=parseFloat(p.priceUsd), entry=parseFloat(el.dataset.entry), mc=p.fdv||p.marketCap;
+        var pe=scope.querySelector(".live-pct"), me=scope.querySelector(".live-mcap");
+        if(pe&&price&&entry) pe.innerHTML=pct((price/entry-1)*100);
+        if(me&&mc) me.textContent=money(mc);
+        n++;
+      });
+    });
+    return n;
+  }
+  var busy=false;
+  function tick(){
+    if(busy||document.hidden) return;
+    busy=true;
+    var by={};
+    items.forEach(function(el){(by[el.dataset.chain]=by[el.dataset.chain]||[]).push(el.dataset.pool);});
+    var jobs=[];
+    Object.keys(by).forEach(function(c){
+      if(!CH[c]) return;
+      var list=by[c];
+      for(var i=0;i<list.length;i+=30){
+        (function(chunk){jobs.push(fetchChunk(c,chunk).then(function(pairs){return apply(c,pairs);}));})(list.slice(i,i+30));
+      }
+    });
+    Promise.all(jobs).then(function(counts){
+      var total=counts.reduce(function(a,b){return a+b;},0);
+      bar.textContent=total?("Live prices updating every 15 s. Last update "+new Date().toLocaleTimeString()):"Live prices: no data returned, showing the last cloud snapshot";
+    }).catch(function(){
+      bar.textContent="Live prices unavailable on this network, showing the last cloud snapshot";
+    }).then(function(){busy=false;});
+  }
+  tick(); setInterval(tick,15000);
+  document.addEventListener("visibilitychange",tick);
+})();
+</script>
+'''
+
+
 def finish(text):
+    text = text.replace("</body>", LIVE_JS + "</body>", 1)
     text = text.replace('<meta name="theme-color"', '<meta name="robots" content="noindex">'
                         '<meta name="theme-color"', 1)
     text = text.replace("so a gap means the phone was asleep", "so a gap means a cloud run was missed")
