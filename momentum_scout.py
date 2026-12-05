@@ -433,6 +433,19 @@ def one_cycle():
                     info["risk"] += 15
                     info["reasons"].append("Warning: liquidity is larger than market cap")
                 if network == "solana":
+                    from safety import cached_safety, log_safety, safety_check
+                    sc = cached_safety(db, network, pool, now)
+                    if sc is None:
+                        sc = safety_check(token)
+                        log_safety(db, network, pool, info["symbol"], sc, now)
+                    if sc["block"] or (sc["risk_add"] and info["risk"] + sc["risk_add"] > MAX_RISK):
+                        print("(skipped " + info["symbol"] + ": safety check, " + sc["note"] + ")")
+                        shadow_log(db, network, pool, info, "safety check (authority/sellability)", now)
+                        continue
+                    info["risk"] += sc["risk_add"]
+                    if sc["note"]:
+                        info["reasons"].append(sc["note"])
+                if network == "solana":
                     from creator import cached_dev, dev_check, log_dev
                     dv = cached_dev(db, network, pool, now)
                     if dv is None:

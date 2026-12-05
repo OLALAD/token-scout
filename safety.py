@@ -44,7 +44,10 @@ def authority_check(mint):
     value = (res or {}).get("value")
     if not value:
         return {"error": "mint account not found"}
-    info = ((value.get("data") or {}).get("parsed") or {}).get("info") or {}
+    data = value.get("data")
+    if not isinstance(data, dict):
+        return {"error": "mint account could not be read"}
+    info = (data.get("parsed") or {}).get("info") or {}
     exts = [e.get("extension") for e in (info.get("extensions") or [])]
     fee = None
     for e in info.get("extensions") or []:
