@@ -131,7 +131,19 @@ HIDE_JS = r'''
 '''
 
 
+RELOAD_JS = """<script>
+setInterval(function(){
+  if(document.hidden) return;
+  location.replace(location.pathname + "?t=" + Date.now());
+}, 120000);
+</script>
+"""
+
+
 def finish(text):
+    if 'http-equiv="refresh"' in text:
+        text = re.sub(r'<meta http-equiv="refresh" content="\d+">', "", text, count=1)
+        text = text.replace("</body>", RELOAD_JS + "</body>", 1)
     text = text.replace("</body>", LIVE_JS + HIDE_JS + "</body>", 1)
     text = text.replace('<meta name="theme-color"', '<meta name="robots" content="noindex">'
                         '<meta name="theme-color"', 1)
