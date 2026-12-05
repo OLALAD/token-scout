@@ -31,6 +31,10 @@ db.execute(
     "CREATE TABLE IF NOT EXISTS exit_warnings (chain TEXT, pool TEXT, kind TEXT, "
     "sent_at REAL, PRIMARY KEY (chain, pool, kind))"
 )
+db.execute(
+    "CREATE TABLE IF NOT EXISTS profit_alerts (chain TEXT, pool TEXT, kind TEXT, "
+    "sent_at REAL, PRIMARY KEY (chain, pool, kind))"
+)
 db.commit()
 
 
@@ -130,6 +134,50 @@ def check_exits(now):
                 print(f"  exit warning sent: {symbol} ({kind})")
 
 
+PROFIT_LEVELS = [(200, "up200"), (100, "up100"), (60, "up60"), (30, "up30")]
+PROFIT_WINDOW = 48 * 3600
+
+
+def check_profits(now):
+    """Telegram message when an alerted coin is up 30 / 60 / 100 / 200% from its alert price."""
+    alerts = db.execute(
+        "SELECT chain, pool, symbol, sent_at, price_usd FROM momentum_alerts "
+        "WHERE sent_at > ?", (now - PROFIT_WINDOW,)).fetchall()
+    for chain, pool, symbol, sent_at, entry in alerts:
+        if not entry:
+            continue
+        rows = db.execute(
+            "SELECT price_usd, fdv FROM alert_prices WHERE chain = ? AND pool = ? "
+            "AND ts >= ? ORDER BY ts", (chain, pool, sent_at)).fetchall()
+        rows = [r for r in rows if r[0]]
+        if not rows:
+            continue
+        cur, fdv_now = rows[-1]
+        gain = pct(cur, entry)
+        reached = [(lvl, kind) for lvl, kind in PROFIT_LEVELS if gain >= lvl]
+        if not reached:
+            continue
+        done = {k for (k,) in db.execute(
+            "SELECT kind FROM profit_alerts WHERE chain = ? AND pool = ?", (chain, pool))}
+        top_lvl, top_kind = reached[0]
+        if top_kind in done:
+            continue
+        peak = max(r[0] for r in rows)
+        text = (f"PROFIT MILESTONE: {symbol} ({chain}) is up {gain:+.0f}% since the alert\n"
+                f"Price now: {cur:.10f}".rstrip("0") + "\n"
+                f"Market cap now: ${fdv_now:,.0f}\n"
+                f"Best point so far: {pct(peak, entry):+.0f}%\n"
+                f"DexScreener: https://dexscreener.com/{DEX_SLUG.get(chain, chain)}/{pool}\n\n"
+                "Many alerted coins faded after a spike. Decide your own exit plan. "
+                "This is information, not advice.")
+        if send_telegram(text):
+            for lvl, kind in reached:
+                db.execute("INSERT OR IGNORE INTO profit_alerts VALUES (?,?,?,?)",
+                           (chain, pool, kind, now))
+            db.commit()
+            print(f"  profit milestone sent: {symbol} ({top_kind})")
+
+
 def one_round():
     now = time.time()
     rows = db.execute(
@@ -160,6 +208,7 @@ def one_round():
                 saved += 1
     db.commit()
     check_exits(now)
+    check_profits(now)
     print(f"{time.strftime('%H:%M:%S')} following {len(rows)} alerted pools, "
           f"saved {saved} prices")
 

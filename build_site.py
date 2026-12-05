@@ -114,7 +114,53 @@ def shadow_section():
             + "".join(trs) + "</table></div>")
 
 
+def summary_section():
+    import statistics
+    db = ns["connect"]()
+    q, esc, pct_html = ns["q"], ns["esc"], ns["pct_html"]
+    alerts = q(db, "SELECT chain, pool, sent_at, price_usd, fdv FROM momentum_alerts")
+    res = []
+    for chain, pool, t0, entry, fdv in alerts:
+        px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? "
+                                   "AND ts>=? ORDER BY ts", (chain, pool, t0)) if p]
+        if entry and px:
+            res.append(((px[-1] / entry - 1) * 100, (max(px) / entry - 1) * 100,
+                        (min(px) / entry - 1) * 100, fdv or 0))
+    if not res:
+        return ""
+    groups = [("All alerts", res),
+              ("Low-cap (up to $100k at alert)", [r for r in res if r[3] <= ns["LOW_CAP"]]),
+              ("Higher-cap (above $100k)", [r for r in res if r[3] > ns["LOW_CAP"]])]
+    rows = []
+    for name, g in groups:
+        if not g:
+            continue
+        now = [r[0] for r in g]
+        up = sum(1 for x in now if x > 0)
+        rows.append(
+            f"<tr><td>{esc(name)}</td><td class=\"num\">{len(g)}</td>"
+            f"<td class=\"num\">{up} of {len(g)}</td>"
+            f"<td class=\"num\">{pct_html(statistics.median(now))}</td>"
+            f"<td class=\"num\">{pct_html(statistics.median([r[1] for r in g]))}</td>"
+            f"<td class=\"num\">{sum(1 for r in g if r[1] >= 50)}</td>"
+            f"<td class=\"num\">{sum(1 for r in g if r[2] <= -50)}</td></tr>")
+    note = ("Based on the coins' recorded prices since each alert. "
+            "A small sample: treat it as a trend, not proof.")
+    return ("<h2>Results so far</h2><div class=\"box scroll\"><table><tr><th>Group</th>"
+            "<th class=\"num\">Alerts</th><th class=\"num\">Up now</th>"
+            "<th class=\"num\">Median now</th><th class=\"num\">Median best</th>"
+            "<th class=\"num\">Hit +50%</th><th class=\"num\">Fell -50%</th></tr>"
+            + "".join(rows) + f"</table></div><div class=\"sub\">{note}</div>")
+
+
 home_html = ns["home"]()
+try:
+    summ = summary_section()
+except Exception as e:
+    print("summary skipped:", type(e).__name__)
+    summ = ""
+if summ:
+    home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
 try:
     extra = shadow_section()
 except Exception as e:
