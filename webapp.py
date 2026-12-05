@@ -140,9 +140,10 @@ def home():
 
     cards = []
     for chain, pool, symbol, sent_at, score, risk, entry, fdv in alerts:
-        rows = q(db, "SELECT ts, price_usd FROM alert_prices WHERE chain = ? AND pool = ? "
+        rows = q(db, "SELECT ts, price_usd, fdv FROM alert_prices WHERE chain = ? AND pool = ? "
                      "AND ts >= ? ORDER BY ts", (chain, pool, sent_at))
-        prices = [p for _, p in rows if p]
+        prices = [p for _, p, _f in rows if p]
+        mcap_now = next((f for _, p, f in reversed(rows) if p and f), None)
         latest = pct(prices[-1], entry) if prices else None
         best = pct(max(prices), entry) if prices else None
         worst = pct(min(prices), entry) if prices else None
@@ -156,6 +157,7 @@ def home():
 <div class="top"><span class="name">{esc(symbol)}{chips}</span><span>{pct_html(latest)}</span></div>
 <div class="row"><span>{esc(CHAIN_LABEL.get(chain, chain))}</span><span>{esc(when(sent_at))}</span></div>
 <div class="row"><span>Market cap at alert</span><span>{money(fdv)}</span></div>
+<div class="row"><span>Market cap now</span><span><b>{money(mcap_now)}</b></span></div>
 <div class="row"><span>Best / worst since</span><span>{pct_html(best)} / {pct_html(worst)}</span></div>
 <div class="row"><span>Score / risk</span><span>{score:.0f} / {risk:.0f}</span></div></a>""")
     cards_html = "".join(cards) or '<div class="box muted">No alerts yet. They appear here automatically.</div>'
@@ -226,6 +228,7 @@ def coin(chain, pool):
     best = pct(max(p for _, p in prices), entry) if prices else None
     worst = pct(min(p for _, p in prices), entry) if prices else None
     liq_now = rows[-1][3] if rows else 0
+    mcap_now = next((f for _, p, f, _l in reversed(rows) if p and f), None)
     liq_peak = max([r[3] for r in rows] or [0])
     points = [(sent_at, 0.0)] + [(t, pct(p, entry)) for t, p in prices if entry]
     chart = line_chart(sent_at, points)
@@ -269,6 +272,7 @@ def coin(chain, pool):
 <div class="tile"><div class="v">{pct_html(latest)}</div><div class="l">change since alert (last check)</div></div>
 <div class="tile"><div class="v">{pct_html(best)} / {pct_html(worst)}</div><div class="l">best / worst recorded</div></div>
 <div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap at alert</div></div>
+<div class="tile"><div class="v">{money(mcap_now)}</div><div class="l">market cap now (last check)</div></div>
 <div class="tile"><div class="v">{money(liq_now)}</div><div class="l">liquidity (peak {money(liq_peak)})</div></div>
 <div class="tile"><div class="v">{score:.0f} / {risk:.0f}</div><div class="l">score / risk at alert</div></div>
 </div>
