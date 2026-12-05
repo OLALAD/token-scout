@@ -82,8 +82,53 @@ LIVE_JS = r'''
 '''
 
 
+HIDE_JS = r'''
+<script>
+(function(){
+  var cards=[].slice.call(document.querySelectorAll(".card[data-pool]"));
+  if(!cards.length || document.getElementById("coinmeta")) return;
+  var KEY="scout-hidden", hidden=[];
+  try{hidden=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){}
+  var showAll=false;
+  var bar=document.createElement("div");
+  bar.style.cssText="margin:8px 0;font-size:13px";
+  var first=document.querySelector("h2");
+  if(first) first.parentNode.insertBefore(bar, first.nextSibling);
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(hidden));}catch(e){}}
+  function render(){
+    var n=0;
+    cards.forEach(function(c){
+      var id=c.dataset.chain+"/"+c.dataset.pool, isH=hidden.indexOf(id)>=0;
+      if(isH) n++;
+      c.style.display=(isH&&!showAll)?"none":"";
+      c.style.opacity=(isH&&showAll)?"0.45":"";
+      var b=c.querySelector(".hidebtn");
+      if(b) b.textContent=isH?"restore":"hide";
+    });
+    bar.innerHTML=n?('<a href="#" id="toggleHidden">'+(showAll?"Stop showing":"Show")+' hidden coins ('+n+')</a>'):"";
+    var t=document.getElementById("toggleHidden");
+    if(t) t.onclick=function(e){e.preventDefault();showAll=!showAll;render();};
+  }
+  cards.forEach(function(c){
+    var b=document.createElement("button");
+    b.className="hidebtn"; b.textContent="hide";
+    b.style.cssText="margin-top:8px;font-size:12px;padding:3px 10px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:99px";
+    b.onclick=function(e){
+      e.preventDefault(); e.stopPropagation();
+      var id=c.dataset.chain+"/"+c.dataset.pool, i=hidden.indexOf(id);
+      if(i>=0) hidden.splice(i,1); else hidden.push(id);
+      save(); render();
+    };
+    c.appendChild(b);
+  });
+  render();
+})();
+</script>
+'''
+
+
 def finish(text):
-    text = text.replace("</body>", LIVE_JS + "</body>", 1)
+    text = text.replace("</body>", LIVE_JS + HIDE_JS + "</body>", 1)
     text = text.replace('<meta name="theme-color"', '<meta name="robots" content="noindex">'
                         '<meta name="theme-color"', 1)
     text = text.replace("so a gap means the phone was asleep", "so a gap means a cloud run was missed")
@@ -258,6 +303,32 @@ for fn in (shadow_section, candidates_section):
 if extra:
     home_html = home_html.replace('<div class="note">', extra + '<div class="note">', 1)
 home_html = re.sub(r'href="/coin/([^"/]+)/([^"/]+)"', r'href="coin/\1-\2.html"', home_html)
+
+
+def split_archive(h):
+    """Move dead (down 70%+) or old (48h+) alerted coins into a collapsed 'Archived' section."""
+    m = re.search(r'<div class="cards">(.*?</a>)</div>', h, flags=re.S)
+    if not m:
+        return h
+    cards = re.findall(r'<a class="card".*?</a>', m.group(1), flags=re.S)
+    active, old = [], []
+    for c in cards:
+        d = re.search(r'data-sent="(\d+)" data-latest="([^"]*)"', c)
+        sent = int(d.group(1)) if d else 0
+        latest = float(d.group(2)) if d and d.group(2) else None
+        dead = latest is not None and latest <= -70
+        stale = time.time() - sent > 48 * 3600
+        (old if (dead or stale) else active).append(c)
+    if not old:
+        return h
+    new = ('<div class="cards">' + "".join(active) + "</div>"
+           f'<h2>Archived ({len(old)}): down 70%+ or older than 48 hours</h2>'
+           '<details><summary class="muted">Show archived coins</summary>'
+           '<div class="cards" style="margin-top:10px">' + "".join(old) + "</div></details>")
+    return h[:m.start()] + new + h[m.end():]
+
+
+home_html = split_archive(home_html)
 open(f"{OUT}/index.html", "w", encoding="utf-8").write(finish(home_html))
 
 db = ns["connect"]()
