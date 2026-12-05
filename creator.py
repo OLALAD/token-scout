@@ -28,7 +28,8 @@ def rpc(method, params):
     r.raise_for_status()
     data = r.json()
     if "error" in data:
-        raise RuntimeError(f"rpc error in {method}")
+        err = data["error"]
+        raise RuntimeError(f"{method}: {err.get('code')} {str(err.get('message'))[:160]}")
     return data.get("result")
 
 
@@ -134,6 +135,6 @@ if __name__ == "__main__":
             try:
                 print(json.dumps(inspect(token), indent=1))
             except Exception as e:
-                print("failed:", type(e).__name__)
+                print("failed:", type(e).__name__, str(e)[:300])
     else:
         print(json.dumps(inspect(sys.argv[1]), indent=1))
