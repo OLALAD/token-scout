@@ -32,9 +32,12 @@ LIVE_JS = r'''
   function money(x){return x?"$"+Math.round(x).toLocaleString("en-US"):"-";}
   function pct(c){var cls=c>0?"up":c<0?"down":"muted";return '<span class="'+cls+'">'+(c>0?"+":"")+Math.round(c)+"%</span>";}
   function fetchChunk(chain,pools){
-    return fetch("https://api.dexscreener.com/latest/dex/pairs/"+CH[chain]+"/"+pools.join(","),{cache:"no-store"})
-      .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-      .then(function(j){return j.pairs||[];});
+    var ctl=("AbortController" in window)?new AbortController():null;
+    var timer=setTimeout(function(){if(ctl)ctl.abort();},8000);
+    return fetch("https://api.dexscreener.com/latest/dex/pairs/"+CH[chain]+"/"+pools.join(","),{cache:"no-store",signal:ctl?ctl.signal:undefined})
+      .then(function(r){clearTimeout(timer);if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(j){return j.pairs||[];})
+      .catch(function(e){clearTimeout(timer);throw e;});
   }
   function apply(chain,pairs){
     var n=0;
@@ -65,12 +68,13 @@ LIVE_JS = r'''
       if(!CH[c]) return;
       var list=by[c];
       for(var i=0;i<list.length;i+=30){
-        (function(chunk){jobs.push(fetchChunk(c,chunk).then(function(pairs){return apply(c,pairs);}));})(list.slice(i,i+30));
+        (function(chunk){jobs.push(fetchChunk(c,chunk).then(function(pairs){return apply(c,pairs);}).catch(function(){return -1;}));})(list.slice(i,i+30));
       }
     });
     Promise.all(jobs).then(function(counts){
-      var total=counts.reduce(function(a,b){return a+b;},0);
-      bar.textContent=total?("Live prices updating every 15 s. Last update "+new Date().toLocaleTimeString()):"Live prices: no data returned, showing the last cloud snapshot";
+      var okc=counts.filter(function(x){return x>=0;});
+      var total=okc.reduce(function(a,b){return a+b;},0);
+      bar.textContent=okc.length===0?"Live prices unavailable right now, showing the last cloud snapshot (retrying)":(total?("Live prices updating every 15 s. Last update "+new Date().toLocaleTimeString()):"Live prices: no data returned, showing the last cloud snapshot");
     }).catch(function(){
       bar.textContent="Live prices unavailable on this network, showing the last cloud snapshot";
     }).then(function(){busy=false;});
