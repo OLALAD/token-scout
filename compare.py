@@ -81,7 +81,7 @@ rows = db.execute("SELECT symbol, chain, pool, token, sent_at, price_usd, fdv FR
                   "ORDER BY sent_at DESC LIMIT 8").fetchall()
 for symbol, chain, pool, token, sent_at, entry, fdv0 in rows:
     last = last_record(chain, pool)
-    print("=====", symbol, chain, "| alerted mcap", round(fdv0 or 0))
+    print("=====", symbol, chain, "| alerted", time.strftime("%d %b %H:%M UTC", time.gmtime(sent_at)), "| alerted mcap", round(fdv0 or 0))
     print("  tracked pool:", pool)
     if last:
         print(f"  our last record: {round((time.time()-last[0])/60)} min ago, mcap {round(last[2] or 0)}, liq {round(last[3] or 0)}")
