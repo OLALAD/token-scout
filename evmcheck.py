@@ -83,3 +83,15 @@ try:
               f"txns1h {x.get('txns',{}).get('h1')}")
 except Exception as e:
     print("  dexscreener failed:", type(e).__name__)
+
+print("\n--- exit warnings sent ---")
+try:
+    for r in db.execute("SELECT * FROM exit_warnings WHERE chain=? AND pool=?", (chain, pool)):
+        print(r[2:], time.strftime('%H:%M UTC', time.gmtime(r[3])) if len(r) > 3 and isinstance(r[3], (int, float)) else "")
+except Exception as e:
+    print("none", e)
+print("--- liquidity timeline (every ~10th record) ---")
+rows = db.execute("SELECT ts, price_usd, liquidity FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts",
+                  (chain, pool, sent_at)).fetchall()
+for ts, p, l in rows[::max(1, len(rows)//25)]:
+    print(time.strftime('%H:%M', time.gmtime(ts)), "price", p, "liq", round(l or 0))

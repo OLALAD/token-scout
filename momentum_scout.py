@@ -458,6 +458,10 @@ def one_cycle():
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
+                if info["h24"] <= -50 and info["h1"] < 50:
+                    shadow_log(db, network, pool, info, "falling knife", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": falling knife)")
+                    continue
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
@@ -465,6 +469,13 @@ def one_cycle():
                     continue
                 if summary:
                     info["reasons"].append(summary)
+                    if network != "solana" and ("not available" in summary or "unavailable" in summary):
+                        info["risk"] += 20
+                        info["reasons"].append("Unverified: no security data, +20 risk")
+                        if info["risk"] > MAX_RISK:
+                            shadow_log(db, network, pool, info, "unverified token", now)
+                            print("(skipped " + info["symbol"] + " on " + network + ": unverified token)")
+                            continue
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
