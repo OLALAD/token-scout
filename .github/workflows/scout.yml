@@ -77,9 +77,17 @@ jobs:
 
       - name: Start the next run (so scanning never stops)
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run scout.yml --ref main -R ${{ github.repository }} || true
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if gh workflow run scout.yml --ref main -R "${{ github.repository }}"; then
+              echo "next run requested (attempt $i)"; exit 0
+            fi
+            echo "attempt $i failed, retrying..."; sleep $((i * 10))
+          done
+          echo "could not request the next run"; exit 1
 
   deploy:
     needs: scout
@@ -92,3 +100,28 @@ jobs:
       - name: Publish the web page
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # Safety net: if the hand-off above failed, this job requests the next run again.
+  next:
+    needs: [scout, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make sure a next run is waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 15
+          waiting=0
+          for st in pending queued; do
+            c=$(gh api "repos/${{ github.repository }}/actions/workflows/scout.yml/runs?status=$st&per_page=5" --jq '.total_count' || echo 0)
+            waiting=$((waiting + c))
+          done
+          if [ "$waiting" -gt 0 ]; then echo "a next run is already waiting"; exit 0; fi
+          for i in 1 2 3 4 5 6; do
+            if gh workflow run scout.yml --ref main -R "${{ github.repository }}"; then
+              echo "next run requested by the safety net (attempt $i)"; exit 0
+            fi
+            sleep $((i * 10))
+          done
+          echo "could not request the next run"; exit 1
