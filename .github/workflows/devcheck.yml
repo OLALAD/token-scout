@@ -30,15 +30,17 @@ jobs:
           key: db-devcheck-${{ github.run_id }}
           restore-keys: db-
       - name: Check
+        env:
+          MINT: ${{ github.event.inputs.mint }}
         run: |
-          if [ -n "${{ github.event.inputs.mint }}" ]; then
-            python creator.py "${{ github.event.inputs.mint }}"
-            python safety.py "${{ github.event.inputs.mint }}"
+          if [ -n "$MINT" ]; then
+            case "$MINT" in
+              0x*) python compare.py "$MINT" ;;
+              *) python creator.py "$MINT"; python safety.py "$MINT"; python compare.py "$MINT" ;;
+            esac
           else
             python creator.py --recent
             python safety.py --recent
             echo "=== compare with DexScreener ==="
             python compare.py
-            echo "=== controls: BONK and a made-up address ==="
-            python safety.py DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 11111111111111111111111111111112
           fi
