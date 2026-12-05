@@ -92,11 +92,76 @@ def finish(text):
     return text
 
 
+def shadow_rows(db):
+    return ns["q"](db, "SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq, score, risk "
+                       "FROM shadow ORDER BY first_seen DESC LIMIT 60")
+
+
+WHY = {
+    "copied name": "Several larger tokens share this name, so it may be a copy of a better-known coin.",
+    "bot-like buying": "A handful of wallets made most of the recent buys, a sign of fake volume.",
+    "liquidity above market cap": "Its liquidity was larger than its market cap, an oddity seen on rugs.",
+    "creator risk": "The wallet that created the token looked risky (new wallet, already sold, or many launches).",
+    "safety check (authority/sellability)": "The token failed the authority or the buy-then-sell test.",
+    "security check": "It failed the holder check (too concentrated, or too few holders).",
+    "risk above limit": "Its risk score was above the limit of 60, so no alert was sent.",
+}
+
+
+def skipped_page(row):
+    chain, pool, sym, reason, t0, p0, fdv, liq, score, risk = row
+    db = ns["connect"]()
+    q, esc, money, pct_html = ns["q"], ns["esc"], ns["money"], ns["pct_html"]
+    when, ago, price_fmt, pct = ns["when"], ns["ago"], ns["price_fmt"], ns["pct"]
+    rows = q(db, "SELECT ts, price_usd, fdv, liquidity FROM shadow_prices WHERE chain=? AND pool=? "
+                 "AND ts>? ORDER BY ts", (chain, pool, t0))
+    prices = [(t, p) for t, p, _, _ in rows if p]
+    latest = pct(prices[-1][1], p0) if prices else None
+    best = pct(max(p for _, p in prices), p0) if prices else None
+    worst = pct(min(p for _, p in prices), p0) if prices else None
+    mcap_now = next((f for _, p, f, _l in reversed(rows) if p and f), None)
+    liq_now = rows[-1][3] if rows else 0
+    chart = ns["line_chart"](t0, [(t0, 0.0)] + [(t, pct(p, p0)) for t, p in prices if p0])
+    notes = []
+    for table in ("creator_checks", "safety_checks"):
+        for (n,) in q(db, f"SELECT note FROM {table} WHERE chain=? AND pool=?", (chain, pool)):
+            if n:
+                notes.append(f"<div>{esc(n)}</div>")
+    notes_html = "".join(notes) or '<div class="muted">No creator or safety notes recorded for this token.</div>'
+    slug = ns["DEX_SLUG"][chain]
+    embed = f"https://dexscreener.com/{slug}/{pool}?embed=1&theme=dark&trades=1&info=0"
+    app = ns["APP_NAME"]
+    body = f"""<a href="../index.html">&larr; {esc(app)}</a>
+<div id="coinmeta" data-chain="{esc(chain)}" data-pool="{esc(pool)}" data-entry="{p0 or 0}"></div>
+<h1 style="margin-top:8px">{esc(sym)} <span class="chip warn">SKIPPED</span> <span class="muted" style="font-size:14px">{esc(ns['CHAIN_LABEL'].get(chain, chain))}</span></h1>
+<div class="sub">Skipped {esc(when(t0))} ({esc(ago(t0))}) &middot;
+<a href="https://dexscreener.com/{esc(slug)}/{esc(pool)}" target="_blank" rel="noopener">DexScreener</a> &middot;
+<a href="https://www.geckoterminal.com/{esc(chain)}/pools/{esc(pool)}" target="_blank" rel="noopener">GeckoTerminal</a></div>
+<h2>Why it was skipped</h2>
+<div class="box"><div><b>{esc(reason)}</b></div><div class="muted">{esc(WHY.get(reason, "A rule blocked the alert."))}</div></div>
+<div class="tiles">
+<div class="tile"><div class="v">{esc(price_fmt(p0))}</div><div class="l">price when skipped</div></div>
+<div class="tile"><div class="v live-pct">{pct_html(latest)}</div><div class="l">change since skipped</div></div>
+<div class="tile"><div class="v">{pct_html(best)} / {pct_html(worst)}</div><div class="l">best / worst recorded</div></div>
+<div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap when skipped</div></div>
+<div class="tile"><div class="v live-mcap">{money(mcap_now)}</div><div class="l">market cap now</div></div>
+<div class="tile"><div class="v">{money(liq_now or liq)}</div><div class="l">liquidity</div></div>
+<div class="tile"><div class="v">{(score or 0):.0f} / {(risk or 0):.0f}</div><div class="l">score / risk when skipped</div></div>
+</div>
+<h2>Price since it was skipped (our recorded checks)</h2><div class="box">{chart}</div>
+<h2>Live chart and transactions</h2>
+<button class="btn" data-src="{esc(embed)}" onclick="var f=document.createElement('iframe');f.src=this.dataset.src;f.title='Live chart and transactions';this.replaceWith(f)">Load live chart and transactions</button>
+<div class="sub">Live view from DexScreener. It needs internet and may not load on some networks.</div>
+<h2>What the creator and safety checks said</h2><div class="box">{notes_html}</div>
+<div class="note">This token was NOT alerted. One coin proves little: judge a rule by its whole group in the
+table on the home page. Research tool only, not financial advice.</div>"""
+    return ns["page"](f"{sym} (skipped) - {app}", body)
+
+
 def shadow_section():
     db = ns["connect"]()
     q, esc, money, pct_html = ns["q"], ns["esc"], ns["money"], ns["pct_html"]
-    rows = q(db, "SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv FROM shadow "
-                 "ORDER BY first_seen DESC LIMIT 40")
+    rows = [r[:7] for r in shadow_rows(db)[:40]]
     if not rows:
         return ""
     trs = []
@@ -105,7 +170,7 @@ def shadow_section():
                                    "AND ts>? ORDER BY ts", (chain, pool, t0)) if p]
         best = (max(px) / p0 - 1) * 100 if px and p0 else None
         now = (px[-1] / p0 - 1) * 100 if px and p0 else None
-        trs.append(f"<tr><td>{esc(sym)}</td><td>{esc(reason)}</td><td>{esc(ns['when'](t0))}</td>"
+        trs.append(f"<tr><td><a href=\"coin/s-{esc(chain)}-{esc(pool)}.html\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td><td>{esc(ns['when'](t0))}</td>"
                    f"<td class=\"num\">{money(fdv)}</td><td class=\"num\">{pct_html(best)}</td>"
                    f"<td class=\"num\">{pct_html(now)}</td></tr>")
     return ("<h2>Skipped by the rules (what happened after)</h2><div class=\"box scroll\"><table>"
@@ -208,5 +273,12 @@ for chain, pool in pools:
         page = page.replace('href="/"', 'href="../index.html"')
         open(f"{OUT}/coin/{chain}-{pool}.html", "w", encoding="utf-8").write(finish(page))
         n += 1
+m = 0
+for row in shadow_rows(db):
+    try:
+        open(f"{OUT}/coin/s-{row[0]}-{row[1]}.html", "w", encoding="utf-8").write(finish(skipped_page(row)))
+        m += 1
+    except Exception as e:
+        print("skipped page failed:", row[2], type(e).__name__, str(e)[:80])
 open(f"{OUT}/.nojekyll", "w").close()
-print(f"site built: index + {n} coin pages")
+print(f"site built: index + {n} coin pages + {m} skipped-coin pages")
