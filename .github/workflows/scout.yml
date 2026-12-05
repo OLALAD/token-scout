@@ -13,6 +13,8 @@ concurrency:
 permissions:
   contents: read
   actions: write
+  pages: write
+  id-token: write
 
 jobs:
   scout:
@@ -57,6 +59,15 @@ jobs:
       - name: Daily report to Telegram (around 20:00 Lagos time)
         run: python daily_report.py || true
 
+      - name: Build the web page
+        run: python build_site.py || true
+
+      - name: Package the web page
+        if: hashFiles('site/index.html') != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
       - name: Save database
         if: always()
         uses: actions/cache/save@v4
@@ -69,3 +80,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run scout.yml --ref main -R ${{ github.repository }} || true
+
+  deploy:
+    needs: scout
+    if: needs.scout.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the web page
+        id: deployment
+        uses: actions/deploy-pages@v4
