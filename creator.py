@@ -95,7 +95,7 @@ def enhanced_types(wallet, limit=100):
             return {"_status": r.status_code}
         txs = r.json()
         c = collections.Counter(f"{t.get('source')}/{t.get('type')}" for t in txs)
-        return dict(c.most_common(8))
+        return dict(c)
     except Exception as e:
         return {"_error": type(e).__name__}
 
@@ -153,8 +153,80 @@ def inspect(mint):
     if h["first_tx"]:
         out["creator_wallet_age_h"] = round((time.time() - h["first_tx"]) / 3600, 1)
     out["creator_holds_pct"] = holding_pct(creator, mint)
-    out["creator_recent_tx_types"] = enhanced_types(creator)
+    types = enhanced_types(creator)
+    out["creates_recent"] = types.get("PUMP_FUN/CREATE", 0)
+    out["creator_recent_tx_types"] = dict(sorted(types.items(), key=lambda kv: -kv[1])[:6])
     return out
+
+
+def score_creator(info):
+    """Turns the raw facts into (risk_to_add, short_note). Unknown facts add nothing."""
+    if not info.get("creator"):
+        return 0, ""
+    add = 0
+    bits = []
+    age = info.get("creator_wallet_age_h")
+    if age is not None:
+        if age < 24:
+            add += 20
+            bits.append(f"wallet only {age:.0f}h old")
+        elif age < 72:
+            add += 10
+            bits.append(f"wallet {age:.0f}h old")
+        else:
+            bits.append("wallet is older")
+    holds = info.get("creator_holds_pct")
+    if holds is not None:
+        if holds < 0.5:
+            add += 10
+            bits.append(f"holds {holds:.2f}% of supply (has sold)")
+        else:
+            bits.append(f"still holds {holds:.1f}%")
+    creates = info.get("creates_recent") or 0
+    if creates >= 6:
+        add += 30
+        bits.append(f"launched {creates} tokens recently")
+    elif creates >= 3:
+        add += 15
+        bits.append(f"launched {creates} tokens recently")
+    return add, "Creator: " + ", ".join(bits) if bits else ""
+
+
+def dev_check(mint):
+    """Never raises. Returns {'risk_add', 'note', 'info'}."""
+    try:
+        info = inspect(mint)
+    except Exception as e:
+        print("Creator check failed:", type(e).__name__)
+        return {"risk_add": 0, "note": "", "info": {}}
+    add, note = score_creator(info)
+    return {"risk_add": add, "note": note, "info": info}
+
+
+def log_dev(db, chain, pool, symbol, dv, now):
+    try:
+        db.execute("""CREATE TABLE IF NOT EXISTS creator_checks (
+            chain TEXT, pool TEXT, symbol TEXT, ts REAL, creator TEXT, wallet_age_h REAL,
+            holds_pct REAL, creates INTEGER, risk_add INTEGER, note TEXT,
+            PRIMARY KEY (chain, pool))""")
+        i = dv.get("info") or {}
+        db.execute("INSERT OR REPLACE INTO creator_checks VALUES (?,?,?,?,?,?,?,?,?,?)",
+                   (chain, pool, symbol, now, i.get("creator"), i.get("creator_wallet_age_h"),
+                    i.get("creator_holds_pct"), i.get("creates_recent"), dv["risk_add"], dv["note"]))
+        db.commit()
+    except Exception as e:
+        print("creator log failed:", type(e).__name__)
+
+
+def cached_dev(db, chain, pool, now, max_age=3 * 3600):
+    try:
+        r = db.execute("SELECT risk_add, note, ts FROM creator_checks WHERE chain=? AND pool=?",
+                       (chain, pool)).fetchone()
+    except Exception:
+        return None
+    if r and now - r[2] < max_age:
+        return {"risk_add": r[0], "note": r[1], "info": {}}
+    return None
 
 
 if __name__ == "__main__":
@@ -167,8 +239,12 @@ if __name__ == "__main__":
         for symbol, token, _ in rows:
             print("=====", symbol)
             try:
-                print(json.dumps(inspect(token), indent=1))
+                res = dev_check(token)
+                print(json.dumps(res["info"], indent=1))
+                print("-> risk to add:", res["risk_add"], "|", res["note"])
             except Exception as e:
                 print("failed:", type(e).__name__, str(e)[:300])
     else:
-        print(json.dumps(inspect(sys.argv[1]), indent=1))
+        res = dev_check(sys.argv[1])
+        print(json.dumps(res["info"], indent=1))
+        print("-> risk to add:", res["risk_add"], "|", res["note"])
