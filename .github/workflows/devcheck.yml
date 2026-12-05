@@ -1,0 +1,38 @@
+name: devcheck
+
+on:
+  workflow_dispatch:
+    inputs:
+      mint:
+        description: "Token address to check (leave empty to check recent alerts)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  devcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Restore database
+        uses: actions/cache/restore@v4
+        with:
+          path: tokens.db*
+          key: db-devcheck-${{ github.run_id }}
+          restore-keys: db-
+      - name: Check
+        run: |
+          if [ -n "${{ github.event.inputs.mint }}" ]; then
+            python creator.py "${{ github.event.inputs.mint }}"
+          else
+            python creator.py --recent
+          fi

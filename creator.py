@@ -1,0 +1,139 @@
+"""
+Developer intelligence (Solana): who created a token, and what is their record?
+
+  python creator.py MINT_ADDRESS     check one token (prints details)
+  python creator.py --recent         check the most recent alerted tokens in tokens.db
+"""
+import collections
+import json
+import os
+import sqlite3
+import sys
+import time
+
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+
+API_KEY = os.getenv("HELIUS_API_KEY")
+RPC_URL = f"https://mainnet.helius-rpc.com/?api-key={API_KEY}"
+API_URL = "https://api.helius.xyz/v0"
+MAX_PAGES = 6          # 6 x 1000 transactions looked through to find the token's first one
+
+
+def rpc(method, params):
+    r = requests.post(RPC_URL, json={"jsonrpc": "2.0", "id": "dev", "method": method,
+                                     "params": params}, timeout=25)
+    r.raise_for_status()
+    data = r.json()
+    if "error" in data:
+        raise RuntimeError(f"rpc error in {method}")
+    return data.get("result")
+
+
+def first_signature(address, max_pages=MAX_PAGES):
+    """Oldest transaction we can reach for an address. Returns (entry, reached_start)."""
+    before = None
+    oldest = None
+    for _ in range(max_pages):
+        opts = {"limit": 1000}
+        if before:
+            opts["before"] = before
+        res = rpc("getSignaturesForAddress", [address, opts])
+        if not res:
+            return oldest, True
+        oldest = res[-1]
+        if len(res) < 1000:
+            return oldest, True
+        before = res[-1]["signature"]
+    return oldest, False
+
+
+def fee_payer(signature):
+    tx = rpc("getTransaction", [signature, {"encoding": "jsonParsed",
+                                            "maxSupportedTransactionVersion": 0}])
+    if not tx:
+        return None
+    keys = tx["transaction"]["message"]["accountKeys"]
+    first = keys[0]
+    return first["pubkey"] if isinstance(first, dict) else first
+
+
+def wallet_history(wallet):
+    """Number of transactions seen (up to 1000) and when the first one was."""
+    res = rpc("getSignaturesForAddress", [wallet, {"limit": 1000}]) or []
+    times = [x.get("blockTime") for x in res if x.get("blockTime")]
+    full = len(res) < 1000
+    return {
+        "tx_seen": len(res),
+        "first_tx": min(times) if (times and full) else None,
+        "last_24h": sum(1 for t in times if t > time.time() - 86400),
+        "last_7d": sum(1 for t in times if t > time.time() - 7 * 86400),
+        "full_history": full,
+    }
+
+
+def holding_pct(wallet, mint):
+    try:
+        supply = float(rpc("getTokenSupply", [mint])["value"]["uiAmount"] or 0)
+        res = rpc("getTokenAccountsByOwner", [wallet, {"mint": mint}, {"encoding": "jsonParsed"}])
+        held = sum(float(a["account"]["data"]["parsed"]["info"]["tokenAmount"]["uiAmount"] or 0)
+                   for a in (res or {}).get("value", []))
+        return (held / supply * 100) if supply else None
+    except Exception:
+        return None
+
+
+def enhanced_types(wallet, limit=100):
+    """What kinds of transactions this wallet made recently (Helius parsed view)."""
+    try:
+        r = requests.get(f"{API_URL}/addresses/{wallet}/transactions",
+                         params={"api-key": API_KEY, "limit": limit}, timeout=25)
+        if r.status_code != 200:
+            return {"_status": r.status_code}
+        txs = r.json()
+        c = collections.Counter(f"{t.get('source')}/{t.get('type')}" for t in txs)
+        return dict(c.most_common(8))
+    except Exception as e:
+        return {"_error": type(e).__name__}
+
+
+def inspect(mint):
+    out = {"mint": mint}
+    first, reached = first_signature(mint)
+    if not first:
+        out["error"] = "no transactions found for the token"
+        return out
+    out["token_first_tx_reached"] = reached
+    out["token_first_tx_age_h"] = round((time.time() - (first.get("blockTime") or time.time())) / 3600, 1)
+    creator = fee_payer(first["signature"])
+    out["creator"] = creator
+    if not creator:
+        return out
+    h = wallet_history(creator)
+    out["creator_tx_seen"] = h["tx_seen"]
+    out["creator_last_24h"] = h["last_24h"]
+    out["creator_last_7d"] = h["last_7d"]
+    if h["first_tx"] and first.get("blockTime"):
+        out["creator_wallet_age_at_launch_h"] = round((first["blockTime"] - h["first_tx"]) / 3600, 1)
+    out["creator_holds_pct"] = holding_pct(creator, mint)
+    out["creator_recent_tx_types"] = enhanced_types(creator)
+    return out
+
+
+if __name__ == "__main__":
+    if not API_KEY:
+        raise SystemExit("no HELIUS_API_KEY")
+    if len(sys.argv) > 1 and sys.argv[1] == "--recent":
+        db = sqlite3.connect("tokens.db")
+        rows = db.execute("SELECT symbol, token, sent_at FROM momentum_alerts WHERE chain='solana' "
+                          "ORDER BY sent_at DESC LIMIT 6").fetchall()
+        for symbol, token, _ in rows:
+            print("=====", symbol)
+            try:
+                print(json.dumps(inspect(token), indent=1))
+            except Exception as e:
+                print("failed:", type(e).__name__)
+    else:
+        print(json.dumps(inspect(sys.argv[1]), indent=1))
