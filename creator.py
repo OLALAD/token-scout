@@ -53,7 +53,7 @@ def first_signature(address, max_pages=MAX_PAGES):
 
 def fee_payer(signature):
     tx = rpc("getTransaction", [signature, {"encoding": "jsonParsed",
-                                            "maxSupportedTransactionVersion": 0}])
+                                            "maxSupportedTransactionVersion": 1}])
     if not tx:
         return None
     keys = tx["transaction"]["message"]["accountKeys"]
@@ -100,15 +100,49 @@ def enhanced_types(wallet, limit=100):
         return {"_error": type(e).__name__}
 
 
+PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+
+
+def pump_creator(mint, debug=None):
+    """Pump.fun keeps the creator's address on the token's bonding-curve account."""
+    import base64
+    from solders.pubkey import Pubkey
+    curve, _ = Pubkey.find_program_address(
+        [b"bonding-curve", bytes(Pubkey.from_string(mint))], Pubkey.from_string(PUMP_PROGRAM))
+    res = rpc("getAccountInfo", [str(curve), {"encoding": "base64"}])
+    value = (res or {}).get("value")
+    if not value:
+        if debug is not None:
+            debug["curve_account"] = "not found"
+        return None
+    raw = base64.b64decode(value["data"][0])
+    if debug is not None:
+        debug["curve_account_bytes"] = len(raw)
+    if len(raw) < 81:
+        return None
+    return str(Pubkey.from_bytes(raw[49:81]))
+
+
 def inspect(mint):
     out = {"mint": mint}
-    first, reached = first_signature(mint)
-    if not first:
-        out["error"] = "no transactions found for the token"
-        return out
-    out["token_first_tx_reached"] = reached
-    out["token_first_tx_age_h"] = round((time.time() - (first.get("blockTime") or time.time())) / 3600, 1)
-    creator = fee_payer(first["signature"])
+    creator = None
+    if mint.endswith("pump"):
+        try:
+            creator = pump_creator(mint, out)
+            out["creator_method"] = "pump.fun bonding curve"
+        except Exception as e:
+            out["pump_creator_error"] = f"{type(e).__name__}: {str(e)[:120]}"
+    if not creator:
+        first, reached = first_signature(mint)
+        if not first:
+            out["error"] = "no transactions found for the token"
+            return out
+        out["token_first_tx_reached"] = reached
+        if not reached:
+            out["error"] = "token too busy to trace its first transaction"
+            return out
+        creator = fee_payer(first["signature"])
+        out["creator_method"] = "first transaction"
     out["creator"] = creator
     if not creator:
         return out
@@ -116,8 +150,8 @@ def inspect(mint):
     out["creator_tx_seen"] = h["tx_seen"]
     out["creator_last_24h"] = h["last_24h"]
     out["creator_last_7d"] = h["last_7d"]
-    if h["first_tx"] and first.get("blockTime"):
-        out["creator_wallet_age_at_launch_h"] = round((first["blockTime"] - h["first_tx"]) / 3600, 1)
+    if h["first_tx"]:
+        out["creator_wallet_age_h"] = round((time.time() - h["first_tx"]) / 3600, 1)
     out["creator_holds_pct"] = holding_pct(creator, mint)
     out["creator_recent_tx_types"] = enhanced_types(creator)
     return out
