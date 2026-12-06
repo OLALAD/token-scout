@@ -111,6 +111,8 @@ def check_exits(now):
             checks.append(("drop50", "down 50% or more from its peak since the alert"))
         elif cur <= peak * 0.75:
             checks.append(("drop25", "down 25% or more from its peak since the alert"))
+        elif peak >= entry * 1.2 and cur <= peak * 0.85:
+            checks.append(("trail15", "fell 15% from its peak after being up 20% or more. Consider taking profit"))
         if liq_peak and liq_now <= liq_peak * 0.7:
             checks.append(("liq30", "liquidity fell 30% or more"))
         for kind, why in checks:
@@ -129,6 +131,9 @@ def check_exits(now):
             if send_telegram(text):
                 db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
                            (chain, pool, kind, now))
+                if kind in ("drop25", "drop50"):
+                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
+                               (chain, pool, "trail15", now))
                 if kind == "drop50":
                     db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
                                (chain, pool, "drop25", now))
@@ -136,12 +141,12 @@ def check_exits(now):
                 print(f"  exit warning sent: {symbol} ({kind})")
 
 
-PROFIT_LEVELS = [(200, "up200"), (100, "up100"), (60, "up60"), (30, "up30")]
+PROFIT_LEVELS = [(200, "up200"), (100, "up100"), (60, "up60"), (30, "up30"), (20, "up20")]
 PROFIT_WINDOW = 48 * 3600
 
 
 def check_profits(now):
-    """Telegram message when an alerted coin is up 30 / 60 / 100 / 200% from its alert price."""
+    """Telegram message when an alerted coin is up 20 / 30 / 60 / 100 / 200% from its alert price."""
     alerts = db.execute(
         "SELECT chain, pool, symbol, sent_at, price_usd FROM momentum_alerts "
         "WHERE sent_at > ?", (now - PROFIT_WINDOW,)).fetchall()
