@@ -205,8 +205,7 @@ def one_round():
                     continue
                 db.execute(
                     "INSERT INTO alert_prices VALUES (?,?,?,?,?,?)",
-                    (chain, a["address"], now, num(a.get("base_token_price_usd")),
-                     num(a.get("fdv_usd")), num(a.get("reserve_in_usd"))))
+                    (chain, a["address"], now) + __import__("pricefix").attrs_row(a))
                 saved += 1
     db.commit()
     check_exits(now)

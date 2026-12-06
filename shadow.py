@@ -89,8 +89,7 @@ def follow():
                     a = p.get("attributes") or {}
                     if a.get("address"):
                         db.execute("INSERT INTO shadow_prices VALUES (?,?,?,?,?,?)",
-                                   (chain, a["address"], now, num(a.get("base_token_price_usd")),
-                                    num(a.get("fdv_usd")), num(a.get("reserve_in_usd"))))
+                                   (chain, a["address"], now) + __import__("pricefix").attrs_row(a))
                         saved += 1
         db.commit()
         saved_c = 0
@@ -110,8 +109,7 @@ def follow():
                         a = p.get("attributes") or {}
                         if a.get("address"):
                             db.execute("INSERT INTO candidate_prices VALUES (?,?,?,?,?,?)",
-                                       (chain, a["address"], now, num(a.get("base_token_price_usd")),
-                                        num(a.get("fdv_usd")), num(a.get("reserve_in_usd"))))
+                                       (chain, a["address"], now) + __import__("pricefix").attrs_row(a))
                             saved_c += 1
             db.commit()
         except Exception as e:

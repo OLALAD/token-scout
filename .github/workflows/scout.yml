@@ -42,6 +42,10 @@ jobs:
           key: db-restore-${{ github.run_id }}
           restore-keys: db-
 
+      - name: Fix prices of dead pools
+        continue-on-error: true
+        run: python clean_prices.py
+
       - name: Run scanner, follower, wallet collector and shadow tracker
         run: |
           timeout 480 python -u momentum_scout.py > scout.log 2>&1 &
