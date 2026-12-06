@@ -462,6 +462,10 @@ def one_cycle():
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
+                if info["h1"] < 10:
+                    shadow_log(db, network, pool, info, "weak momentum", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": weak momentum, 1h change under +10%)")
+                    continue
                 if info["h24"] <= -50 and info["h1"] < 50:
                     shadow_log(db, network, pool, info, "falling knife", now)
                     print("(skipped " + info["symbol"] + " on " + network + ": falling knife)")
