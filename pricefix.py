@@ -10,12 +10,21 @@ def fix(price, fdv, liq, liq_present=True):
     return price, fdv, liq
 
 
-def attrs_row(a):
-    """(price, fdv, liquidity) from a GeckoTerminal pool 'attributes' dict, with dead pools fixed."""
+def attrs_row(a, db=None, table=None, chain=None):
+    """(price, fdv, liquidity) from a GeckoTerminal pool 'attributes' dict.
+    A pool counts as dead only if its liquidity COLLAPSED: it was at least $1,000 earlier and is now under $100."""
     def num(x):
         try:
             return float(x)
         except (TypeError, ValueError):
             return 0.0
     present = a.get("reserve_in_usd") is not None
+    if db is not None and present:
+        try:
+            prev = db.execute(f"SELECT MAX(liquidity) FROM {table} WHERE chain=? AND pool=?",
+                              (chain, a.get("address"))).fetchone()[0] or 0
+        except Exception:
+            prev = 0
+        if prev < 1000:
+            present = False          # never had real liquidity: not a collapse, keep the raw price
     return fix(num(a.get("base_token_price_usd")), num(a.get("fdv_usd")), num(a.get("reserve_in_usd")), present)
