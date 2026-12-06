@@ -1,6 +1,13 @@
 """Test: does honeypot.is (free, no key) say anything useful about our EVM alerts?"""
 import sqlite3, time, json, requests
 CHAIN = {"eth": 1, "bsc": 56, "base": 8453}
+for label, tok, cid in (("CAKE (sanity check)", "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82", 56),):
+    for url in ("https://api.honeypot.is/v2/IsHoneypot", "https://api.honeypot.is/v1/IsHoneypot"):
+        try:
+            r = requests.get(url, params={"address": tok, "chainID": cid}, timeout=30)
+            print(label, url.split("/")[-2], "status", r.status_code, r.text[:200].replace("\n", " "))
+        except Exception as e:
+            print(label, url, "failed", type(e).__name__)
 db = sqlite3.connect("tokens.db")
 for sym, ch, pool, token, t0, entry in db.execute("SELECT symbol, chain, pool, token, sent_at, price_usd FROM momentum_alerts WHERE chain IN ('eth','bsc','base') ORDER BY sent_at").fetchall():
     px = [r[0] for r in db.execute("SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, t0)) if r[0]]
