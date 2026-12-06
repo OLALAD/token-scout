@@ -363,7 +363,7 @@ except Exception as e:
 if summ:
     home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
 extra = ""
-for fn in (trials_section, shadow_section, candidates_section):
+for fn in (shadow_section, candidates_section):
     try:
         extra += fn()
     except Exception as e:

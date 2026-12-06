@@ -476,12 +476,6 @@ def one_cycle():
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
-                # TRIAL RULES: these only note what they WOULD have blocked. They do not block.
-                flags = []
-                if info["h1"] < 10:
-                    flags.append("weak momentum")
-                if info["h24"] <= -50 and info["h1"] < 50:
-                    flags.append("falling knife")
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
@@ -489,22 +483,6 @@ def one_cycle():
                     continue
                 if summary:
                     info["reasons"].append(summary)
-                    if network != "solana" and ("not available" in summary or "unavailable" in summary):
-                        flags.append("unverified token")
-                try:
-                    from ringcheck import repeat_wallets
-                    bad = repeat_wallets(db, network, pool)
-                except Exception as e:
-                    bad = []
-                    print("ring check failed:", type(e).__name__)
-                if bad:
-                    flags.append("repeat wallets")
-                if info["risk"] > BORDER_RISK and (info["h1"] <= 0 or (info["liq"] or 0) < 15000):
-                    flags.append("borderline risk")
-                info["flags"] = flags
-                if flags:
-                    info["reasons"].append("TRIAL RULES (not blocking, for testing): would have flagged this coin for: "
-                                           + ", ".join(flags))
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
@@ -514,13 +492,6 @@ def one_cycle():
                         "INSERT INTO momentum_alerts VALUES (?,?,?,?,?,?,?,?,?)",
                         (network, pool, info["symbol"], token, now, info["score"],
                          info["risk"], info["price"], info["fdv"]))
-                    try:
-                        db.execute("CREATE TABLE IF NOT EXISTS alert_flags (chain TEXT, pool TEXT, flags TEXT, "
-                                   "PRIMARY KEY (chain, pool))")
-                        db.execute("INSERT OR REPLACE INTO alert_flags VALUES (?,?,?)",
-                                   (network, pool, ",".join(info.get("flags", []))))
-                    except Exception as e:
-                        print("flags not saved:", type(e).__name__)
                     alerts += 1
                     print(f"*** ALERT: {info['symbol']} on {network} "
                           f"score {info['score']} risk {info['risk']}")

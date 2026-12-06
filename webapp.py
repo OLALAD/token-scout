@@ -161,9 +161,6 @@ def home():
             chips += '<span class="chip low">LOW-CAP</span>'
         if warns:
             chips += '<span class="chip warn">EXIT WARNING</span>'
-        fl = q(db, "SELECT flags FROM alert_flags WHERE chain = ? AND pool = ?", (chain, pool))
-        if fl and fl[0][0]:
-            chips += '<span class="chip low" title="' + esc(fl[0][0]) + '">TRIAL FLAG</span>'
         cards.append(f"""<a class="card" href="/coin/{esc(chain)}/{esc(pool)}" data-chain="{esc(chain)}" data-pool="{esc(pool)}" data-entry="{entry or 0}" data-sent="{sent_at:.0f}" data-latest="{'' if latest is None else f'{latest:.1f}'}">
 <div class="top"><span class="name">{esc(symbol)}{chips}</span><span class="live-pct">{pct_html(latest)}</span></div>
 <div class="row"><span>{esc(CHAIN_LABEL.get(chain, chain))}</span><span>{esc(when(sent_at))}</span></div>
