@@ -33,13 +33,13 @@ NETWORKS = {"solana": None, "base": 8453, "bsc": 56, "eth": 1}   # name -> chain
 DEX_SLUG = {"solana": "solana", "base": "base", "bsc": "bsc", "eth": "ethereum"}
 CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
                "eth": "Ethereum"}
-DURATIONS = ("1h", "6h")
+DURATIONS = ("5m", "1h", "6h")   # 5m = coins that are trending right now, found earlier
 
 CYCLE_EVERY = 300        # seconds between cycles
 CALL_GAP = 8             # seconds between GeckoTerminal calls (free rate limit)
 
 # --- which tokens are considered at all ---
-MIN_AGE_HOURS = 1
+MIN_AGE_HOURS = 0.5
 MAX_AGE_DAYS = 30
 MIN_MCAP = 20_000
 MAX_MCAP = 50_000_000
@@ -298,6 +298,8 @@ def assess(a):
     if liq and fdv / liq > 10:
         risk += 20
         reasons.append("Warning: liquidity is thin compared with market cap")
+    if age_h < 3:
+        reasons.append(f"EARLY: only {age_h * 60:.0f} minutes old" if age_h < 1 else f"EARLY: only {age_h:.1f} hours old")
     if age_h < 6:
         risk += 20
         reasons.append("Warning: under 6 hours old")
@@ -315,7 +317,9 @@ def assess(a):
 
 
 def build_alert(network, pool, token, i):
-    if i["age_h"] < 48:
+    if i["age_h"] < 1:
+        age = f"{i['age_h'] * 60:.0f} minutes"
+    elif i["age_h"] < 48:
         age = f"{i['age_h']:.0f} hours"
     else:
         age = f"{i['age_h'] / 24:.1f} days"
@@ -494,6 +498,23 @@ def one_cycle():
                             shadow_log(db, network, pool, info, "unverified token", now)
                             print("(skipped " + info["symbol"] + " on " + network + ": unverified token)")
                             continue
+                try:
+                    from ringcheck import repeat_wallets
+                    bad = repeat_wallets(db, network, pool)
+                except Exception as e:
+                    bad = []
+                    print("ring check failed:", type(e).__name__)
+                if len(bad) >= 2:
+                    shadow_log(db, network, pool, info, "repeat wallets", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": repeat wallets)")
+                    continue
+                if len(bad) == 1:
+                    info["risk"] += 10
+                    info["reasons"].append("Warning: a wallet that was busy in 2+ of our faded alerts is trading this coin (+10 risk)")
+                    if info["risk"] > MAX_RISK:
+                        shadow_log(db, network, pool, info, "repeat wallets", now)
+                        print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
+                        continue
                 if info["risk"] > BORDER_RISK:
                     if info["h1"] <= 0 or (info["liq"] or 0) < 15000:
                         shadow_log(db, network, pool, info, "borderline risk", now)

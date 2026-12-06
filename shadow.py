@@ -116,6 +116,11 @@ def follow():
             db.commit()
         except Exception as e:
             print("candidate follow failed:", type(e).__name__)
+        try:
+            from ringcheck import mark_faded
+            mark_faded(db)
+        except Exception as e:
+            print("ring marks failed:", type(e).__name__)
         print(f"{time.strftime('%H:%M:%S')} shadow: following {len(rows)} skipped pools, saved {saved}; "
               f"candidates priced: {saved_c}")
         time.sleep(EVERY)
