@@ -166,8 +166,9 @@ WHY = {
     "safety check (authority/sellability)": "The token failed the authority or the buy-then-sell test.",
     "security check": "It failed the holder check (too concentrated, or too few holders).",
     "falling knife": "It was already down 50% or more in 24 hours with no strong bounce in the last hour.",
-    "unverified token": "No security data was available for it, which adds risk, and that pushed it over the limit of 45.",
-    "risk above limit": "Its risk score was above the limit of 45, so no alert was sent.",
+    "unverified token": "No security data was available for it, which adds risk, and that pushed it over the limit of 50.",
+    "borderline risk": "Its risk was between 46 and 50 and either the 1-hour price was not rising or liquidity was under $15k.",
+    "risk above limit": "Its risk score was above the limit of 50, so no alert was sent.",
 }
 
 

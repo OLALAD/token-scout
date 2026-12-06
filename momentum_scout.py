@@ -58,7 +58,8 @@ MIN_CHANGE_1H = 5        # percent
 MAX_CHANGE_24H = 1000    # percent, above this = overextended or a data glitch
 
 MIN_SCORE = 60
-MAX_RISK = 45
+MAX_RISK = 50
+BORDER_RISK = 45  # above this is the borderline band: extra conditions apply
 REALERT_AFTER = 12 * 3600
 
 db = sqlite3.connect(DB_FILE, timeout=120)
@@ -479,6 +480,12 @@ def one_cycle():
                             shadow_log(db, network, pool, info, "unverified token", now)
                             print("(skipped " + info["symbol"] + " on " + network + ": unverified token)")
                             continue
+                if info["risk"] > BORDER_RISK:
+                    if info["h1"] <= 0 or (info["liq"] or 0) < 15000:
+                        shadow_log(db, network, pool, info, "borderline risk", now)
+                        print("(skipped " + info["symbol"] + " on " + network + ": borderline risk, weak 1h or thin liquidity)")
+                        continue
+                    info["reasons"].append("Caution: borderline risk (46-50). Rugs so far came from this band, so use extra care.")
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
