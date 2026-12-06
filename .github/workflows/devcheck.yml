@@ -36,6 +36,7 @@ jobs:
           if [ -n "$MINT" ]; then
             case "$MINT" in
               0x*) python compare.py "$MINT" ;;
+              rugs) python rugcheck.py ;;
               sym:*) python evmcheck.py "${MINT#sym:}" ;;
               *) python creator.py "$MINT"; python safety.py "$MINT"; python compare.py "$MINT" ;;
             esac
