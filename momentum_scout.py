@@ -511,6 +511,17 @@ def one_cycle():
                         shadow_log(db, network, pool, info, "repeat wallets", now)
                         print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
                         continue
+                if network == "solana":
+                    try:
+                        from rugcheckapi import creator_rug_history
+                        rugged_before, note = creator_rug_history(token)
+                    except Exception as e:
+                        rugged_before, note = False, ""
+                        print("rugcheck failed:", type(e).__name__)
+                    if rugged_before:
+                        shadow_log(db, network, pool, info, "creator rugged before", now)
+                        print("(skipped " + info["symbol"] + " on " + network + ": " + note + ")")
+                        continue
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
