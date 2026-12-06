@@ -82,6 +82,14 @@ def pct_html(c, big=False):
     return f'<span class="{cls}">{c:+.0f}%</span>'
 
 
+def xmult(c):
+    if c is None:
+        return '<span class="muted">-</span>'
+    m = 1 + c / 100
+    cls = "up" if m >= 1.05 else "muted"
+    return f'<b class="{cls}">{m:.2f}x</b>' if m < 10 else f'<b class="{cls}">{m:.1f}x</b>'
+
+
 def short(s, n=6):
     return s if len(s) <= 2 * n + 1 else s[:n] + "..." + s[-n:]
 
@@ -158,7 +166,8 @@ def home():
 <div class="row"><span>{esc(CHAIN_LABEL.get(chain, chain))}</span><span>{esc(when(sent_at))}</span></div>
 <div class="row"><span>Market cap at alert</span><span>{money(fdv)}</span></div>
 <div class="row"><span>Market cap now</span><span><b class="live-mcap">{money(mcap_now)}</b></span></div>
-<div class="row"><span>Best / worst since</span><span>{pct_html(best)} / {pct_html(worst)}</span></div>
+<div class="row"><span>Peak since alert</span><span>{xmult(best)} ({pct_html(best)})</span></div>
+<div class="row"><span>Worst since</span><span>{pct_html(worst)}</span></div>
 <div class="row"><span>Score / risk</span><span>{score:.0f} / {risk:.0f}</span></div></a>""")
     cards_html = "".join(cards) or '<div class="box muted">No alerts yet. They appear here automatically.</div>'
 
@@ -271,7 +280,8 @@ def coin(chain, pool):
 <div class="tiles">
 <div class="tile"><div class="v">{esc(price_fmt(entry))}</div><div class="l">price at alert</div></div>
 <div class="tile"><div class="v live-pct">{pct_html(latest)}</div><div class="l">change since alert</div></div>
-<div class="tile"><div class="v">{pct_html(best)} / {pct_html(worst)}</div><div class="l">best / worst recorded</div></div>
+<div class="tile"><div class="v">{xmult(best)}</div><div class="l">peak since alert ({pct_html(best)})</div></div>
+<div class="tile"><div class="v">{pct_html(worst)}</div><div class="l">worst recorded</div></div>
 <div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap at alert</div></div>
 <div class="tile"><div class="v live-mcap">{money(mcap_now)}</div><div class="l">market cap now</div></div>
 <div class="tile"><div class="v">{money(liq_now)}</div><div class="l">liquidity (peak {money(liq_peak)})</div></div>
