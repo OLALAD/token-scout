@@ -129,7 +129,7 @@ def report():
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA busy_timeout=120000")
     _tables(db)
-    rows = db.execute("SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq FROM shadow ORDER BY first_seen").fetchall()
+    rows = db.execute("SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq FROM shadow WHERE reason = 'creator risk' ORDER BY first_seen").fetchall()
     if not rows:
         print("No skipped tokens recorded yet. Let the scanner run.")
         return
