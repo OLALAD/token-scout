@@ -228,22 +228,37 @@ table on the home page. Research tool only, not financial advice.</div>"""
 def shadow_section():
     db = ns["connect"]()
     q, esc, money, pct_html = ns["q"], ns["esc"], ns["money"], ns["pct_html"]
-    rows = [r[:7] for r in shadow_rows(db)[:40]]
+    rows = [r[:7] for r in shadow_rows(db)]
     if not rows:
         return ""
-    trs = []
+    live, junk, seen = [], [], set()
     for chain, pool, sym, reason, t0, p0, fdv in rows:
-        px = [p for (p,) in q(db, "SELECT price_usd FROM shadow_prices WHERE chain=? AND pool=? "
-                                   "AND ts>? ORDER BY ts", (chain, pool, t0)) if p]
+        recs = q(db, "SELECT price_usd, liquidity FROM shadow_prices WHERE chain=? AND pool=? "
+                     "AND ts>? ORDER BY ts", (chain, pool, t0))
+        px = [p for p, _ in recs if p]
         best = (max(px) / p0 - 1) * 100 if px and p0 else None
         now = (px[-1] / p0 - 1) * 100 if px and p0 else None
-        trs.append(f"<tr><td><a href=\"coin/s-{esc(chain)}-{esc(pool)}.html\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td><td>{esc(ns['when'](t0))}</td>"
-                   f"<td class=\"num\">{money(fdv)}</td><td class=\"num\">{ns['xmult'](best)}</td>"
-                   f"<td class=\"num\">{pct_html(now)}</td></tr>")
-    return ("<h2>Skipped by the rules (what happened after)</h2><div class=\"box scroll\"><table>"
-            "<tr><th>Token</th><th>Skipped because</th><th>When</th><th class=\"num\">Mcap</th>"
-            "<th class=\"num\">Peak since</th><th class=\"num\">Now</th></tr>"
-            + "".join(trs) + "</table></div>")
+        liq_now = recs[-1][1] if recs else None
+        dead = bool(recs) and ((liq_now is not None and liq_now < 1000) or (now is not None and now <= -90))
+        key = (chain, sym.lower())
+        tr = (f"<tr><td><a href=\"coin/s-{esc(chain)}-{esc(pool)}.html\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td>"
+              f"<td>{esc(ns['when'](t0))}</td><td class=\"num\">{money(fdv)}</td>"
+              f"<td class=\"num\">{ns['xmult'](best)}</td><td class=\"num\">{pct_html(now)}</td></tr>")
+        if dead or key in seen:
+            junk.append(tr)
+        else:
+            live.append(tr)
+        seen.add(key)
+    head = ("<table><tr><th>Token</th><th>Skipped because</th><th>When</th><th class=\"num\">Mcap</th>"
+            "<th class=\"num\">Peak since</th><th class=\"num\">Now</th></tr>")
+    out = ("<h2>Skipped by the rules (still alive)</h2><div class=\"box scroll\">" + head
+           + ("".join(live[:25]) or "<tr><td colspan=6 class=\"muted\">Nothing alive right now.</td></tr>")
+           + "</table></div>")
+    if junk:
+        out += ("<details><summary class=\"muted\">Dead or repeated skips (" + str(len(junk))
+                + ") - mostly rugs and the same coin skipped again</summary><div class=\"box scroll\">"
+                + head + "".join(junk[:40]) + "</table></div></details>")
+    return out
 
 
 def summary_section():
