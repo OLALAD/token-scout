@@ -58,7 +58,7 @@ MIN_CHANGE_1H = 5        # percent
 MAX_CHANGE_24H = 1000    # percent, above this = overextended or a data glitch
 
 MIN_SCORE = 60
-MAX_RISK = 50
+MAX_RISK = 60
 BORDER_RISK = 45  # above this is the borderline band: extra conditions apply
 REALERT_AFTER = 12 * 3600
 
@@ -476,14 +476,12 @@ def one_cycle():
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
+                # TRIAL RULES: these only note what they WOULD have blocked. They do not block.
+                flags = []
                 if info["h1"] < 10:
-                    shadow_log(db, network, pool, info, "weak momentum", now)
-                    print("(skipped " + info["symbol"] + " on " + network + ": weak momentum, 1h change under +10%)")
-                    continue
+                    flags.append("weak momentum")
                 if info["h24"] <= -50 and info["h1"] < 50:
-                    shadow_log(db, network, pool, info, "falling knife", now)
-                    print("(skipped " + info["symbol"] + " on " + network + ": falling knife)")
-                    continue
+                    flags.append("falling knife")
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
@@ -492,35 +490,21 @@ def one_cycle():
                 if summary:
                     info["reasons"].append(summary)
                     if network != "solana" and ("not available" in summary or "unavailable" in summary):
-                        info["risk"] += 20
-                        info["reasons"].append("Unverified: no security data, +20 risk")
-                        if info["risk"] > MAX_RISK:
-                            shadow_log(db, network, pool, info, "unverified token", now)
-                            print("(skipped " + info["symbol"] + " on " + network + ": unverified token)")
-                            continue
+                        flags.append("unverified token")
                 try:
                     from ringcheck import repeat_wallets
                     bad = repeat_wallets(db, network, pool)
                 except Exception as e:
                     bad = []
                     print("ring check failed:", type(e).__name__)
-                if len(bad) >= 2:
-                    shadow_log(db, network, pool, info, "repeat wallets", now)
-                    print("(skipped " + info["symbol"] + " on " + network + ": repeat wallets)")
-                    continue
-                if len(bad) == 1:
-                    info["risk"] += 10
-                    info["reasons"].append("Warning: a wallet that was busy in 2+ of our faded alerts is trading this coin (+10 risk)")
-                    if info["risk"] > MAX_RISK:
-                        shadow_log(db, network, pool, info, "repeat wallets", now)
-                        print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
-                        continue
-                if info["risk"] > BORDER_RISK:
-                    if info["h1"] <= 0 or (info["liq"] or 0) < 15000:
-                        shadow_log(db, network, pool, info, "borderline risk", now)
-                        print("(skipped " + info["symbol"] + " on " + network + ": borderline risk, weak 1h or thin liquidity)")
-                        continue
-                    info["reasons"].append("Caution: borderline risk (46-50). Rugs so far came from this band, so use extra care.")
+                if bad:
+                    flags.append("repeat wallets")
+                if info["risk"] > BORDER_RISK and (info["h1"] <= 0 or (info["liq"] or 0) < 15000):
+                    flags.append("borderline risk")
+                info["flags"] = flags
+                if flags:
+                    info["reasons"].append("TRIAL RULES (not blocking, for testing): would have flagged this coin for: "
+                                           + ", ".join(flags))
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
@@ -530,6 +514,13 @@ def one_cycle():
                         "INSERT INTO momentum_alerts VALUES (?,?,?,?,?,?,?,?,?)",
                         (network, pool, info["symbol"], token, now, info["score"],
                          info["risk"], info["price"], info["fdv"]))
+                    try:
+                        db.execute("CREATE TABLE IF NOT EXISTS alert_flags (chain TEXT, pool TEXT, flags TEXT, "
+                                   "PRIMARY KEY (chain, pool))")
+                        db.execute("INSERT OR REPLACE INTO alert_flags VALUES (?,?,?)",
+                                   (network, pool, ",".join(info.get("flags", []))))
+                    except Exception as e:
+                        print("flags not saved:", type(e).__name__)
                     alerts += 1
                     print(f"*** ALERT: {info['symbol']} on {network} "
                           f"score {info['score']} risk {info['risk']}")

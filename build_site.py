@@ -166,11 +166,11 @@ WHY = {
     "safety check (authority/sellability)": "The token failed the authority or the buy-then-sell test.",
     "security check": "It failed the holder check (too concentrated, or too few holders).",
     "falling knife": "It was already down 50% or more in 24 hours with no strong bounce in the last hour.",
-    "unverified token": "No security data was available for it, which adds risk, and that pushed it over the limit of 50.",
+    "unverified token": "No security data was available for it, which adds risk, and that pushed it over the limit of 60.",
     "repeat wallets": "Wallets that were busy in several of our earlier faded alerts were trading this coin.",
     "weak momentum": "Its price was up less than 10% in the last hour (or falling), so it did not show clear momentum. Several rugs and fades started from this.",
     "borderline risk": "Its risk was between 46 and 50 and either the 1-hour price was not rising or liquidity was under $15k.",
-    "risk above limit": "Its risk score was above the limit of 50, so no alert was sent.",
+    "risk above limit": "Its risk score was above the limit of 60, so no alert was sent.",
 }
 
 
@@ -323,6 +323,37 @@ def candidates_section():
             "or more at some point. This is how we check whether the filters are too strict or too loose.</div>")
 
 
+def trials_section():
+    import statistics
+    db = ns["connect"]()
+    q, esc, pct_html = ns["q"], ns["esc"], ns["pct_html"]
+    out = []
+    for chain, pool, sent, entry, flags in q(db, "SELECT a.chain, a.pool, a.sent_at, a.price_usd, COALESCE(f.flags,'') "
+                                                  "FROM momentum_alerts a LEFT JOIN alert_flags f ON f.chain=a.chain AND f.pool=a.pool"):
+        px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (chain, pool, sent)) if p]
+        if entry and px:
+            out.append(([x for x in flags.split(",") if x], (px[-1] / entry - 1) * 100, (max(px) / entry - 1) * 100))
+    flagged = [o for o in out if o[0]]
+    if not flagged:
+        return ""
+    rules = sorted({r for o in flagged for r in o[0]})
+    groups = [("No trial flag", [o for o in out if not o[0]]), ("Any trial flag", flagged)]
+    groups += [("Flag: " + r, [o for o in out if r in o[0]]) for r in rules]
+    rows = []
+    for name, g in groups:
+        if not g:
+            continue
+        now = [o[1] for o in g]
+        rows.append(f"<tr><td>{esc(name)}</td><td class=\"num\">{len(g)}</td>"
+                    f"<td class=\"num\">{pct_html(statistics.median(now))}</td>"
+                    f"<td class=\"num\">{sum(1 for x in now if x <= -50)}</td>"
+                    f"<td class=\"num\">{sum(1 for o in g if o[2] >= 50)}</td></tr>")
+    return ("<h2>Rules on trial</h2><div class=\"box scroll\"><table><tr><th>Group</th><th class=\"num\">Alerts</th>"
+            "<th class=\"num\">Median now</th><th class=\"num\">Down 50%+</th><th class=\"num\">Hit +50%</th></tr>"
+            + "".join(rows) + "</table></div><div class=\"sub\">These rules do not block alerts. They only flag coins "
+            "they would have blocked, so we can see whether they help.</div>")
+
+
 home_html = ns["home"]()
 try:
     summ = summary_section()
@@ -332,7 +363,7 @@ except Exception as e:
 if summ:
     home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
 extra = ""
-for fn in (shadow_section, candidates_section):
+for fn in (trials_section, shadow_section, candidates_section):
     try:
         extra += fn()
     except Exception as e:
