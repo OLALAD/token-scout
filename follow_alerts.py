@@ -163,10 +163,10 @@ def check_profits(now):
         if top_kind in done:
             continue
         peak = max(r[0] for r in rows)
-        text = (f"PROFIT MILESTONE: {symbol} ({chain}) is up {gain:+.0f}% since the alert\n"
+        text = (f"PROFIT MILESTONE: {symbol} ({chain}) is at {1 + gain / 100:.2f}x ({gain:+.0f}%) since the alert\n"
                 f"Price now: {cur:.10f}".rstrip("0") + "\n"
                 f"Market cap now: ${fdv_now:,.0f}\n"
-                f"Best point so far: {pct(peak, entry):+.0f}%\n"
+                f"Best point so far: {peak / entry:.2f}x ({pct(peak, entry):+.0f}%)\n"
                 f"DexScreener: https://dexscreener.com/{DEX_SLUG.get(chain, chain)}/{pool}\n\n"
                 "Many alerted coins faded after a spike. Decide your own exit plan. "
                 "This is information, not advice.")
