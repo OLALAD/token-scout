@@ -147,8 +147,18 @@ def solana_holder_check(mint):
     n = len(rest)
     top1 = rest[0] / total * 100 if rest else 0
     top5 = sum(rest[:5]) / total * 100
+    top10 = sum(rest[:10]) / total * 100
+    top20 = sum(rest[:20]) / total * 100
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS holder_stats (mint TEXT, ts REAL, holders INTEGER, "
+                   "top1 REAL, top5 REAL, top10 REAL, top20 REAL)")
+        db.execute("INSERT INTO holder_stats VALUES (?,?,?,?,?,?,?)",
+                   (mint, time.time(), n, top1, top5, top10, top20))
+        db.commit()
+    except Exception as e:
+        print("holder stats not saved:", type(e).__name__)
     summary = (f"Holders: {n}, top wallet {top1:.1f}% of supply, "
-               f"top 5 wallets {top5:.1f}% (liquidity pool excluded)")
+               f"top 5 wallets {top5:.1f}%, top 20 {top20:.1f}% (liquidity pool excluded)")
     if n < 100:
         return False, f"only {n} holders", summary
     if top1 > 10:
