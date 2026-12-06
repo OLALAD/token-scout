@@ -476,6 +476,14 @@ def one_cycle():
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
+                if info["h1"] < 10:
+                    shadow_log(db, network, pool, info, "weak momentum", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": weak momentum, 1h change under +10%)")
+                    continue
+                if info["h24"] <= -50 and info["h1"] < 50:
+                    shadow_log(db, network, pool, info, "falling knife", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": falling knife)")
+                    continue
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
@@ -483,6 +491,26 @@ def one_cycle():
                     continue
                 if summary:
                     info["reasons"].append(summary)
+                    if network != "solana" and ("not available" in summary or "unavailable" in summary):
+                        info["risk"] += 20
+                        info["reasons"].append("Unverified: no security data, +20 risk")
+                        if info["risk"] > MAX_RISK:
+                            shadow_log(db, network, pool, info, "unverified token", now)
+                            print("(skipped " + info["symbol"] + " on " + network + ": unverified token)")
+                            continue
+                try:
+                    from ringcheck import repeat_wallets
+                    bad = repeat_wallets(db, network, pool)
+                except Exception as e:
+                    bad = []
+                    print("ring check failed:", type(e).__name__)
+                if bad:
+                    info["risk"] += 10
+                    info["reasons"].append("Warning: a wallet that was busy in 2+ of our faded alerts is trading this coin (+10 risk)")
+                    if info["risk"] > MAX_RISK:
+                        shadow_log(db, network, pool, info, "repeat wallets", now)
+                        print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
+                        continue
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
