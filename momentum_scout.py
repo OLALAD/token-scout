@@ -524,6 +524,19 @@ def one_cycle():
                         info["reasons"].append(note)
                 if network == "solana":
                     try:
+                        from lpguard import wallet_made_pool
+                        unlocked, lpnote = wallet_made_pool(pool)
+                    except Exception as e:
+                        unlocked, lpnote = False, ""
+                        print("lp guard failed:", type(e).__name__)
+                    if unlocked:
+                        shadow_log(db, network, pool, info, "liquidity not locked", now)
+                        print("(skipped " + info["symbol"] + " on " + network + ": " + lpnote + ")")
+                        continue
+                    if lpnote:
+                        info["reasons"].append(lpnote)
+                if network == "solana":
+                    try:
                         from rugcheckapi import creator_rug_history
                         rugged_before, note = creator_rug_history(token)
                     except Exception as e:
