@@ -136,7 +136,9 @@ def _f(x):
 
 
 def report():
-    db = sqlite3.connect("tokens.db", timeout=30)
+    db = sqlite3.connect("tokens.db", timeout=120)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA busy_timeout=120000")
     rows = report_data(db)
     if not rows:
         print("No candidates logged yet.")

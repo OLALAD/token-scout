@@ -15,7 +15,9 @@ EVERY = 180
 FOLLOW_FOR = 48 * 3600
 CALL_GAP = 8
 
-db = sqlite3.connect(DB_FILE, timeout=30)
+db = sqlite3.connect(DB_FILE, timeout=120)
+db.execute("PRAGMA journal_mode=WAL")
+db.execute("PRAGMA busy_timeout=120000")
 db.execute(
     """CREATE TABLE IF NOT EXISTS alert_prices (
         chain TEXT, pool TEXT, ts REAL, price_usd REAL, fdv REAL, liquidity REAL

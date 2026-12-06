@@ -61,7 +61,9 @@ MIN_SCORE = 60
 MAX_RISK = 45
 REALERT_AFTER = 12 * 3600
 
-db = sqlite3.connect(DB_FILE, timeout=30)
+db = sqlite3.connect(DB_FILE, timeout=120)
+db.execute("PRAGMA journal_mode=WAL")
+db.execute("PRAGMA busy_timeout=120000")
 db.execute(
     """CREATE TABLE IF NOT EXISTS momentum_log (
         chain TEXT, pool TEXT, symbol TEXT, ts REAL, score REAL, risk REAL,
@@ -364,6 +366,7 @@ def one_cycle():
         rejected = Counter()
         passed = 0
         for pool, (p, a) in pools.items():
+            db.commit()  # never hold the database lock during slow web calls
             info, reason = assess(a)
             if reason:
                 rejected[reason] += 1
@@ -508,7 +511,16 @@ print("Momentum scanner started (Solana, Base, BNB Chain, Ethereum). "
       "Press CTRL + C to stop.")
 try:
     while True:
-        one_cycle()
+        try:
+            one_cycle()
+        except sqlite3.OperationalError as e:
+            print("database busy, retrying:", e)
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            time.sleep(10)
+            continue
         print()
         time.sleep(CYCLE_EVERY)
 except KeyboardInterrupt:

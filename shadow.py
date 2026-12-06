@@ -65,7 +65,9 @@ def get_json(url):
 
 
 def follow():
-    db = sqlite3.connect(DB_FILE, timeout=30)
+    db = sqlite3.connect(DB_FILE, timeout=120)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA busy_timeout=120000")
     _tables(db)
     db.commit()
     print("Shadow follower started. Press CTRL + C to stop.")
@@ -120,7 +122,9 @@ def follow():
 
 
 def report():
-    db = sqlite3.connect(DB_FILE, timeout=30)
+    db = sqlite3.connect(DB_FILE, timeout=120)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA busy_timeout=120000")
     _tables(db)
     rows = db.execute("SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq FROM shadow ORDER BY first_seen").fetchall()
     if not rows:

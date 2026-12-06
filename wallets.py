@@ -15,7 +15,9 @@ MIN_BETWEEN = 1500
 WIN = 20
 LOSS = -20
 
-db = sqlite3.connect(DB_FILE, timeout=30)
+db = sqlite3.connect(DB_FILE, timeout=120)
+db.execute("PRAGMA journal_mode=WAL")
+db.execute("PRAGMA busy_timeout=120000")
 db.execute("""CREATE TABLE IF NOT EXISTS wallet_buys (
     chain TEXT, pool TEXT, wallet TEXT, ts REAL, usd REAL, tx TEXT,
     UNIQUE(chain, pool, tx))""")
