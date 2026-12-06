@@ -165,6 +165,8 @@ WHY = {
     "creator risk": "The wallet that created the token looked risky (new wallet, already sold, or many launches).",
     "safety check (authority/sellability)": "The token failed the authority or the buy-then-sell test.",
     "security check": "It failed the holder check (too concentrated, or too few holders).",
+    "falling knife": "It was already down 50% or more in 24 hours with no strong bounce in the last hour.",
+    "unverified token": "No security data was available for it, which adds risk, and that pushed it over the limit.",
     "risk above limit": "Its risk score was above the limit of 60, so no alert was sent.",
 }
 
@@ -203,7 +205,8 @@ def skipped_page(row):
 <div class="tiles">
 <div class="tile"><div class="v">{esc(price_fmt(p0))}</div><div class="l">price when skipped</div></div>
 <div class="tile"><div class="v live-pct">{pct_html(latest)}</div><div class="l">change since skipped</div></div>
-<div class="tile"><div class="v">{pct_html(best)} / {pct_html(worst)}</div><div class="l">best / worst recorded</div></div>
+<div class="tile"><div class="v">{ns["xmult"](best)}</div><div class="l">peak since skipped ({pct_html(best)})</div></div>
+<div class="tile"><div class="v">{pct_html(worst)}</div><div class="l">worst recorded</div></div>
 <div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap when skipped</div></div>
 <div class="tile"><div class="v live-mcap">{money(mcap_now)}</div><div class="l">market cap now</div></div>
 <div class="tile"><div class="v">{money(liq_now or liq)}</div><div class="l">liquidity</div></div>
@@ -232,11 +235,11 @@ def shadow_section():
         best = (max(px) / p0 - 1) * 100 if px and p0 else None
         now = (px[-1] / p0 - 1) * 100 if px and p0 else None
         trs.append(f"<tr><td><a href=\"coin/s-{esc(chain)}-{esc(pool)}.html\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td><td>{esc(ns['when'](t0))}</td>"
-                   f"<td class=\"num\">{money(fdv)}</td><td class=\"num\">{pct_html(best)}</td>"
+                   f"<td class=\"num\">{money(fdv)}</td><td class=\"num\">{ns['xmult'](best)}</td>"
                    f"<td class=\"num\">{pct_html(now)}</td></tr>")
     return ("<h2>Skipped by the rules (what happened after)</h2><div class=\"box scroll\"><table>"
             "<tr><th>Token</th><th>Skipped because</th><th>When</th><th class=\"num\">Mcap</th>"
-            "<th class=\"num\">Best since</th><th class=\"num\">Now</th></tr>"
+            "<th class=\"num\">Peak since</th><th class=\"num\">Now</th></tr>"
             + "".join(trs) + "</table></div>")
 
 
