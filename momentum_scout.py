@@ -58,7 +58,7 @@ MIN_CHANGE_1H = 5        # percent
 MAX_CHANGE_24H = 1000    # percent, above this = overextended or a data glitch
 
 MIN_SCORE = 60
-MAX_RISK = 60
+MAX_RISK = 45
 REALERT_AFTER = 12 * 3600
 
 db = sqlite3.connect(DB_FILE, timeout=30)
