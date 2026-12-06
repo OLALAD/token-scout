@@ -63,6 +63,10 @@ jobs:
       - name: Daily report to Telegram (around 20:00 Lagos time)
         run: python daily_report.py || true
 
+      - name: Scanner-alive message (every 6 hours)
+        continue-on-error: true
+        run: python heartbeat.py || true
+
       - name: Build the web page
         run: python build_site.py || true
 
