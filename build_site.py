@@ -155,7 +155,7 @@ def finish(text):
 
 def shadow_rows(db):
     return ns["q"](db, "SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq, score, risk "
-                       "FROM shadow ORDER BY first_seen DESC LIMIT 60")
+                       "FROM shadow WHERE reason = 'creator risk' ORDER BY first_seen DESC LIMIT 60")
 
 
 WHY = {
