@@ -33,6 +33,16 @@ def connect():
     return sqlite3.connect(f"file:{DB_FILE}?mode=ro", uri=True, timeout=30)
 
 
+def _page_start():
+    try:
+        return float(open("page_start.txt").read().strip())
+    except Exception:
+        return 0.0
+
+
+PAGE_START = _page_start()      # the page shows only alerts sent after this moment
+
+
 def q(db, sql, params=()):
     try:
         return db.execute(sql, params).fetchall()
@@ -138,8 +148,8 @@ def page(title, body, refresh=0):
 def home():
     db = connect()
     alerts = q(db, "SELECT chain, pool, symbol, sent_at, score, risk, price_usd, fdv "
-                   "FROM momentum_alerts ORDER BY sent_at DESC LIMIT 100")
-    n_all = len(q(db, "SELECT 1 FROM momentum_alerts"))
+                   "FROM momentum_alerts WHERE sent_at >= ? ORDER BY sent_at DESC LIMIT 100", (PAGE_START,))
+    n_all = len(q(db, "SELECT 1 FROM momentum_alerts WHERE sent_at >= ?", (PAGE_START,)))
     n_day = len(q(db, "SELECT 1 FROM momentum_alerts WHERE sent_at > ?", (time.time() - 86400,)))
     last_scan = (q(db, "SELECT MAX(ts) FROM momentum_log") or [(None,)])[0][0]
     last_price = (q(db, "SELECT MAX(ts) FROM alert_prices") or [(None,)])[0][0]

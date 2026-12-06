@@ -155,7 +155,7 @@ def finish(text):
 
 def shadow_rows(db):
     return ns["q"](db, "SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq, score, risk "
-                       "FROM shadow WHERE reason = 'creator risk' ORDER BY first_seen DESC LIMIT 60")
+                       "FROM shadow WHERE reason = 'creator risk' AND first_seen >= %s ORDER BY first_seen DESC LIMIT 60" % float(ns["PAGE_START"]))
 
 
 WHY = {
@@ -268,7 +268,7 @@ def summary_section():
     import statistics
     db = ns["connect"]()
     q, esc, pct_html = ns["q"], ns["esc"], ns["pct_html"]
-    alerts = q(db, "SELECT chain, pool, sent_at, price_usd, fdv FROM momentum_alerts")
+    alerts = q(db, "SELECT chain, pool, sent_at, price_usd, fdv FROM momentum_alerts WHERE sent_at >= ?", (ns["PAGE_START"],))
     res = []
     for chain, pool, t0, entry, fdv in alerts:
         px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? "
@@ -366,7 +366,7 @@ except Exception as e:
 if summ:
     home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
 extra = ""
-for fn in (shadow_section, candidates_section):
+for fn in (shadow_section,):
     try:
         extra += fn()
     except Exception as e:
@@ -403,7 +403,7 @@ home_html = split_archive(home_html)
 open(f"{OUT}/index.html", "w", encoding="utf-8").write(finish(home_html))
 
 db = ns["connect"]()
-pools = ns["q"](db, "SELECT DISTINCT chain, pool FROM momentum_alerts")
+pools = ns["q"](db, "SELECT DISTINCT chain, pool FROM momentum_alerts WHERE sent_at >= ?", (ns["PAGE_START"],))
 n = 0
 for chain, pool in pools:
     try:
