@@ -37,6 +37,7 @@ jobs:
             case "$MINT" in
               0x*) python compare.py "$MINT" ;;
               rugs) python rugcheck.py ;;
+              junk) python junk.py ;;
               mig) python migcheck.py ;;
               skip:*) python skipcheck.py "${MINT#skip:}" ;;
               latest) python latest.py ;;
