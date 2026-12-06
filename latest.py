@@ -1,6 +1,6 @@
 import sqlite3, time, calendar
 db = sqlite3.connect("tokens.db")
-t0 = calendar.timegm((2026, 12, 6, 15, 38, 0))   # early discovery went live
+t0 = time.time() - 6*3600
 rows = db.execute("SELECT symbol, chain, pool, sent_at, score, risk, fdv, price_usd FROM momentum_alerts WHERE sent_at>=? ORDER BY sent_at", (t0,)).fetchall()
 print("alerts since early discovery:", len(rows))
 for sym, ch, pool, t, score, risk, fdv, px in rows:
