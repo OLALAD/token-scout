@@ -511,6 +511,19 @@ def one_cycle():
                         shadow_log(db, network, pool, info, "repeat wallets", now)
                         print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
                         continue
+                if network != "solana":
+                    try:
+                        from honeypotapi import honeypot_check
+                        blocked, note = honeypot_check(network, token)
+                    except Exception as e:
+                        blocked, note = False, ""
+                        print("honeypot check failed:", type(e).__name__)
+                    if blocked:
+                        shadow_log(db, network, pool, info, "honeypot or high tax", now)
+                        print("(skipped " + info["symbol"] + " on " + network + ": " + note + ")")
+                        continue
+                    if note:
+                        info["reasons"].append(note)
                 if network == "solana":
                     try:
                         from rugcheckapi import creator_rug_history

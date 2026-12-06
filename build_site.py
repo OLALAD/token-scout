@@ -169,6 +169,7 @@ WHY = {
     "unverified token": "No security data was available for it, which adds risk, and that pushed it over the limit of 60.",
     "repeat wallets": "Wallets that were busy in several of our earlier faded alerts were trading this coin.",
     "creator rugged before": "RugCheck reports that the wallet that made this token has rugged other tokens before.",
+    "honeypot or high tax": "honeypot.is says it cannot be sold, or its buy or sell tax is above 30%.",
     "weak momentum": "Its price was up less than 10% in the last hour (or falling), so it did not show clear momentum. Several rugs and fades started from this.",
     "borderline risk": "Its risk was between 46 and 50 and either the 1-hour price was not rising or liquidity was under $15k.",
     "risk above limit": "Its risk score was above the limit of 60, so no alert was sent.",
