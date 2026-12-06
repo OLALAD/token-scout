@@ -33,13 +33,13 @@ NETWORKS = {"solana": None, "base": 8453, "bsc": 56, "eth": 1}   # name -> chain
 DEX_SLUG = {"solana": "solana", "base": "base", "bsc": "bsc", "eth": "ethereum"}
 CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
                "eth": "Ethereum"}
-DURATIONS = ("5m", "1h", "6h")   # 5m = coins that are trending right now, found earlier
+DURATIONS = ("1h", "6h")
 
 CYCLE_EVERY = 300        # seconds between cycles
 CALL_GAP = 8             # seconds between GeckoTerminal calls (free rate limit)
 
 # --- which tokens are considered at all ---
-MIN_AGE_HOURS = 0.5
+MIN_AGE_HOURS = 1
 MAX_AGE_DAYS = 30
 MIN_MCAP = 20_000
 MAX_MCAP = 50_000_000
@@ -298,8 +298,6 @@ def assess(a):
     if liq and fdv / liq > 10:
         risk += 20
         reasons.append("Warning: liquidity is thin compared with market cap")
-    if age_h < 3:
-        reasons.append(f"EARLY: only {age_h * 60:.0f} minutes old" if age_h < 1 else f"EARLY: only {age_h:.1f} hours old")
     if age_h < 6:
         risk += 20
         reasons.append("Warning: under 6 hours old")
