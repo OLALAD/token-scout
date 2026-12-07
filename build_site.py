@@ -396,7 +396,7 @@ def daily_section():
     rows.append(f"<tr><td><b>Total</b></td><td class=\"num\"><b>{len(allm)}</b></td>{cells(allm)}</tr>")
     note = ("Each alert counts as 1x (one equal stake at the alert price). Profit = the gains added up over all coins that are up; "
             "loss = the drops added up over all coins that are down; net = profit minus loss. "
-            "Example: 6 alerts, +1.27x profit and -2.55x loss means -1.28x net on 6 stakes. "
+            "Example: +1.00x profit and -2.00x loss means -1.00x net, which is one stake lost across all the alerts. "
             "Latest prices, so today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
     return ("<h2>Daily results</h2><div class=\"box scroll\"><table><tr><th>Day</th>"
             "<th class=\"num\">Alerts</th><th class=\"num\">Total profit</th>"
