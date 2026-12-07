@@ -56,9 +56,20 @@ if not TOKEN or not CHAT:
     print(body)
     raise SystemExit("no Telegram settings")
 
-r = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-                  data={"chat_id": CHAT, "parse_mode": "HTML",
-                        "text": "<pre>" + html.escape(body) + "</pre>"}, timeout=20)
+r = None
+for attempt in range(4):
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+                          data={"chat_id": CHAT, "parse_mode": "HTML",
+                                "text": "<pre>" + html.escape(body) + "</pre>"}, timeout=20)
+        if r.status_code == 200:
+            break
+        print("telegram status", r.status_code, "attempt", attempt + 1)
+    except Exception as e:
+        print("telegram send failed:", type(e).__name__, "attempt", attempt + 1)
+    time.sleep(5)
+if r is None:
+    raise SystemExit("telegram not reachable, will try again next run")
 print("telegram:", r.status_code)
 if r.status_code == 200 and not force:
     db.execute("INSERT OR IGNORE INTO daily_sent VALUES (?)", (today,))
