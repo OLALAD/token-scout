@@ -372,13 +372,12 @@ def daily_section():
         if not entry or not px:
             continue
         day = _t.strftime("%a %d %b", _t.gmtime(t0 + 3600))
-        pk = ns["chart_peak"](db, chain, pool)
-        days.setdefault(day, []).append((px[-1] / entry, max(px + pk) / entry))
+        days.setdefault(day, []).append(px[-1] / entry)
     if not days:
         return ""
     def tot(g):
-        gain = sum(m - 1 for m, _b in g if m > 1)
-        loss = sum(1 - m for m, _b in g if m < 1)
+        gain = sum(m - 1 for m in g if m > 1)
+        loss = sum(1 - m for m in g if m < 1)
         return gain, loss
     def xs(v, sign, cls):
         if v == 0:
@@ -388,10 +387,8 @@ def daily_section():
         gain, loss = tot(g)
         net = gain - loss
         ncls = "up" if net > 0 else "down" if net < 0 else "muted"
-        best = sum(max(b - 1, 0) for _m, b in g)
         return (f'<td class="num">{xs(gain, "+", "up")}</td><td class="num">{xs(loss, "-", "down")}</td>'
-                f'<td class="num"><b class="{ncls}">{"+" if net > 0 else "-" if net < 0 else ""}{abs(net):.2f}x</b></td>'
-                f'<td class="num">{xs(best, "+", "up")}</td>')
+                f'<td class="num"><b class="{ncls}">{"+" if net > 0 else "-" if net < 0 else ""}{abs(net):.2f}x</b></td>')
     rows, allm = [], []
     for day, g in reversed(list(days.items())):
         allm += g
@@ -400,10 +397,10 @@ def daily_section():
     note = ("Each alert counts as 1x (one equal stake at the alert price). Profit = the gains added up over all coins that are up; "
             "loss = the drops added up over all coins that are down; net = profit minus loss. "
             "Example: +1.00x profit and -2.00x loss means -1.00x net, which is one stake lost across all the alerts. "
-            "<b>Best point</b> = the profit if every coin had been sold at its highest price since the alert (the real chart high). That is the ceiling, not something you could realistically get on every coin. Profit, loss and net use the latest prices, so today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
+            "Latest prices, so today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
     return ("<h2>Daily results</h2><div class=\"box scroll\"><table><tr><th>Day</th>"
             "<th class=\"num\">Alerts</th><th class=\"num\">Total profit</th>"
-            "<th class=\"num\">Total loss</th><th class=\"num\">Net</th><th class=\"num\">Best point</th></tr>"
+            "<th class=\"num\">Total loss</th><th class=\"num\">Net</th></tr>"
             + "".join(rows) + f"</table></div><div class=\"sub\">{note}</div>")
 
 
