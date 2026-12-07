@@ -424,4 +424,14 @@ for row in shadow_rows(db):
     except Exception as e:
         print("skipped page failed:", row[2], type(e).__name__, str(e)[:80])
 open(f"{OUT}/.nojekyll", "w").close()
+# Friendly page for links that no longer exist (for example coins from before the page was cleared)
+open(f"{OUT}/404.html", "w", encoding="utf-8").write(
+    '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<meta name="robots" content="noindex"><title>Token Scout</title>'
+    '<style>body{font-family:system-ui,sans-serif;max-width:480px;margin:60px auto;padding:0 20px;line-height:1.5}'
+    'a{display:inline-block;margin-top:14px;padding:10px 16px;background:#1a56db;color:#fff;border-radius:8px;text-decoration:none}</style>'
+    '</head><body><h2>That page is no longer here</h2>'
+    '<p>This coin page was removed when the page was cleared, or the address is slightly different. '
+    'The main page always works.</p>'
+    '<a href="/token-scout/">Open Token Scout</a></body></html>')
 print(f"site built: index + {n} coin pages + {m} skipped-coin pages")
