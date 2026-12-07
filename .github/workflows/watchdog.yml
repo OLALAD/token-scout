@@ -1,0 +1,51 @@
+name: watchdog
+
+# Restarts the scanner if its chain of runs has stopped (for example after a failed start).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: token-scout-watchdog
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restart the scanner if nothing is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          active() {
+            n=0
+            for st in in_progress queued pending waiting requested; do
+              c=$(gh api "repos/$REPO/actions/workflows/scout.yml/runs?status=$st&per_page=5" --jq '.total_count' || echo 0)
+              n=$((n + c))
+            done
+            echo "$n"
+          }
+          if [ "$(active)" -gt 0 ]; then echo "scanner is running"; exit 0; fi
+          # Give a normal hand-off between two runs time to appear before acting.
+          sleep 75
+          if [ "$(active)" -gt 0 ]; then echo "scanner is running"; exit 0; fi
+          last=$(gh api "repos/$REPO/actions/workflows/scout.yml/runs?per_page=1" --jq '.workflow_runs[0].updated_at' || echo "")
+          if [ -n "$last" ]; then
+            age=$(( $(date +%s) - $(date -d "$last" +%s) ))
+            if [ "$age" -lt 120 ]; then echo "last run ended $age s ago, leaving it"; exit 0; fi
+            echo "no scanner running; the last run ended $age s ago"
+          fi
+          for i in 1 2 3 4; do
+            if gh workflow run scout.yml --ref main -R "$REPO"; then
+              echo "scanner restarted by the watchdog"; exit 0
+            fi
+            sleep $((i * 10))
+          done
+          echo "could not restart the scanner"; exit 1
