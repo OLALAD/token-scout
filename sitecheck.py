@@ -20,3 +20,6 @@ print("page_start.txt:", open("page_start.txt").read().strip() if os.path.exists
 print("---- first 700 chars of body text ----")
 t = re.sub(r"<style.*?</style>|<script.*?</script>", "", h, flags=re.S); t = re.sub(r"<[^>]+>", " ", t); t = re.sub(r"\s+", " ", t)
 print(t[:700])
+i = t.find("Daily results")
+print("---- daily results ----")
+print(t[i:i+900] if i >= 0 else "NOT FOUND")
