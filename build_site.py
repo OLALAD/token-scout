@@ -375,25 +375,32 @@ def daily_section():
         days.setdefault(day, []).append(px[-1] / entry)
     if not days:
         return ""
-    def side(g, up):
-        v = [m for m in g if (m > 1) == up]
-        if not v:
-            return '<span class="muted">none</span>'
-        avg = sum(v) / len(v)
-        cls = "up" if up else "down"
-        return f'{len(v)} coin{"s" if len(v) != 1 else ""} &middot; <b class="{cls}">{avg:.2f}x</b>'
+    def tot(g):
+        gain = sum(m - 1 for m in g if m > 1)
+        loss = sum(1 - m for m in g if m < 1)
+        return gain, loss
+    def xs(v, sign, cls):
+        if v == 0:
+            return '<span class="muted">0.00x</span>'
+        return f'<b class="{cls}">{sign}{v:.2f}x</b>'
+    def cells(g):
+        gain, loss = tot(g)
+        net = gain - loss
+        ncls = "up" if net > 0 else "down" if net < 0 else "muted"
+        return (f'<td class="num">{xs(gain, "+", "up")}</td><td class="num">{xs(loss, "-", "down")}</td>'
+                f'<td class="num"><b class="{ncls}">{"+" if net > 0 else "-" if net < 0 else ""}{abs(net):.2f}x</b></td>')
     rows, allm = [], []
     for day, g in reversed(list(days.items())):
         allm += g
-        rows.append(f"<tr><td>{esc(day)}</td><td class=\"num\">{len(g)}</td>"
-                    f"<td class=\"num\">{side(g, True)}</td><td class=\"num\">{side(g, False)}</td></tr>")
-    rows.append(f"<tr><td><b>Total</b></td><td class=\"num\"><b>{len(allm)}</b></td>"
-                f"<td class=\"num\">{side(allm, True)}</td><td class=\"num\">{side(allm, False)}</td></tr>")
-    note = ("Average multiple (x) of each group at the latest price, compared with the alert price. "
-            "Today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
+        rows.append(f"<tr><td>{esc(day)}</td><td class=\"num\">{len(g)}</td>{cells(g)}</tr>")
+    rows.append(f"<tr><td><b>Total</b></td><td class=\"num\"><b>{len(allm)}</b></td>{cells(allm)}</tr>")
+    note = ("Each alert counts as 1x (one equal stake at the alert price). Profit = the gains added up over all coins that are up; "
+            "loss = the drops added up over all coins that are down; net = profit minus loss. "
+            "Example: 6 alerts, +1.27x profit and -2.55x loss means -1.28x net on 6 stakes. "
+            "Latest prices, so today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
     return ("<h2>Daily results</h2><div class=\"box scroll\"><table><tr><th>Day</th>"
-            "<th class=\"num\">Alerts</th><th class=\"num\">In profit now</th>"
-            "<th class=\"num\">In loss now</th></tr>"
+            "<th class=\"num\">Alerts</th><th class=\"num\">Total profit</th>"
+            "<th class=\"num\">Total loss</th><th class=\"num\">Net</th></tr>"
             + "".join(rows) + f"</table></div><div class=\"sub\">{note}</div>")
 
 
