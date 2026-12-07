@@ -56,6 +56,7 @@ jobs:
               signals) python signaltest.py ;;
               peaks) python peakcheck.py ;;
               report) FORCE=1 python daily_report.py ;;
+              dev:*) python devwallet.py "${MINT#dev:}" ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
