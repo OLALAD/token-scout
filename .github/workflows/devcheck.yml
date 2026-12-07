@@ -50,6 +50,7 @@ jobs:
               skip:*) python skipcheck.py "${MINT#skip:}" ;;
               rw:*) python rwcheck.py "${MINT#rw:}" ;;
               early) python earlycheck.py ;;
+              age) python agecheck.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
