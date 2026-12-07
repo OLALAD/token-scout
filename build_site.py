@@ -360,60 +360,12 @@ def trials_section():
             "they would have blocked, so we can see whether they help.</div>")
 
 
-def daily_section():
-    """Per day (Nigeria time): coins in profit and coins in loss, with the average multiple (x) on each side."""
-    import time as _t
-    db = ns["connect"]()
-    q, esc = ns["q"], ns["esc"]
-    alerts = q(db, "SELECT chain, pool, sent_at, price_usd FROM momentum_alerts WHERE sent_at >= ? ORDER BY sent_at", (ns["PAGE_START"],))
-    days = {}
-    for chain, pool, t0, entry in alerts:
-        px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (chain, pool, t0)) if p]
-        if not entry or not px:
-            continue
-        day = _t.strftime("%a %d %b", _t.gmtime(t0 + 3600))
-        days.setdefault(day, []).append(px[-1] / entry)
-    if not days:
-        return ""
-    def tot(g):
-        gain = sum(m - 1 for m in g if m > 1)
-        loss = sum(1 - m for m in g if m < 1)
-        return gain, loss
-    def xs(v, sign, cls):
-        if v == 0:
-            return '<span class="muted">0.00x</span>'
-        return f'<b class="{cls}">{sign}{v:.2f}x</b>'
-    def cells(g):
-        gain, loss = tot(g)
-        net = gain - loss
-        ncls = "up" if net > 0 else "down" if net < 0 else "muted"
-        return (f'<td class="num">{xs(gain, "+", "up")}</td><td class="num">{xs(loss, "-", "down")}</td>'
-                f'<td class="num"><b class="{ncls}">{"+" if net > 0 else "-" if net < 0 else ""}{abs(net):.2f}x</b></td>')
-    rows, allm = [], []
-    for day, g in reversed(list(days.items())):
-        allm += g
-        rows.append(f"<tr><td>{esc(day)}</td><td class=\"num\">{len(g)}</td>{cells(g)}</tr>")
-    rows.append(f"<tr><td><b>Total</b></td><td class=\"num\"><b>{len(allm)}</b></td>{cells(allm)}</tr>")
-    note = ("Each alert counts as 1x (one equal stake at the alert price). Profit = the gains added up over all coins that are up; "
-            "loss = the drops added up over all coins that are down; net = profit minus loss. "
-            "Example: +1.00x profit and -2.00x loss means -1.00x net, which is one stake lost across all the alerts. "
-            "Latest prices, so today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
-    return ("<h2>Daily results</h2><div class=\"box scroll\"><table><tr><th>Day</th>"
-            "<th class=\"num\">Alerts</th><th class=\"num\">Total profit</th>"
-            "<th class=\"num\">Total loss</th><th class=\"num\">Net</th></tr>"
-            + "".join(rows) + f"</table></div><div class=\"sub\">{note}</div>")
-
-
 home_html = ns["home"]()
 try:
     summ = summary_section()
 except Exception as e:
     print("summary skipped:", type(e).__name__)
     summ = ""
-try:
-    summ = daily_section() + summ
-except Exception as e:
-    print("daily results skipped:", type(e).__name__)
 if summ:
     home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
 extra = ""
