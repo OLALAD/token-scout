@@ -48,6 +48,7 @@ jobs:
               junk) python junk.py ;;
               mig) python migcheck.py ;;
               skip:*) python skipcheck.py "${MINT#skip:}" ;;
+              rw:*) python rwcheck.py "${MINT#rw:}" ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
