@@ -23,6 +23,7 @@ db.execute(
         chain TEXT, pool TEXT, ts REAL, price_usd REAL, fdv REAL, liquidity REAL
     )"""
 )
+db.execute("CREATE TABLE IF NOT EXISTS alert_peaks (chain TEXT, pool TEXT, high REAL, checked REAL, PRIMARY KEY (chain, pool))")
 db.execute(
     """CREATE TABLE IF NOT EXISTS momentum_alerts (
         chain TEXT, pool TEXT, symbol TEXT, token TEXT, sent_at REAL,
@@ -185,6 +186,32 @@ def check_profits(now):
             print(f"  profit milestone sent: {symbol} ({top_kind})")
 
 
+def update_peaks(now, limit=3):
+    """The price samples miss quick spikes between rounds. Read the real chart highs (max price since the alert)."""
+    rows = db.execute(
+        "SELECT a.chain, a.pool, a.sent_at FROM momentum_alerts a LEFT JOIN alert_peaks k ON k.chain=a.chain AND k.pool=a.pool "
+        "WHERE a.sent_at > ? AND COALESCE(k.checked, 0) < ? ORDER BY COALESCE(k.checked, 0) LIMIT ?",
+        (now - FOLLOW_FOR, now - 900, limit)).fetchall()
+    for chain, pool, sent in rows:
+        minute = (now - sent) < 15 * 3600
+        url = (f"{GT}/networks/{chain}/pools/{pool}/ohlcv/minute?aggregate={1 if minute else 5}"
+               f"&limit={1000 if minute else 576}")
+        data = get_json(url)
+        time.sleep(CALL_GAP)
+        if not data:
+            continue
+        try:
+            highs = [c[2] for c in data["data"]["attributes"]["ohlcv_list"] if c[0] >= sent - 60 and c[2]]
+        except Exception:
+            continue
+        if not highs:
+            continue
+        old = db.execute("SELECT high FROM alert_peaks WHERE chain=? AND pool=?", (chain, pool)).fetchone()
+        best = max(highs + ([old[0]] if old and old[0] else []))
+        db.execute("INSERT OR REPLACE INTO alert_peaks VALUES (?,?,?,?)", (chain, pool, best, now))
+    db.commit()
+
+
 def one_round():
     now = time.time()
     rows = db.execute(
@@ -213,6 +240,10 @@ def one_round():
                     (chain, a["address"], now) + __import__("pricefix").attrs_row(a, db, "alert_prices", chain))
                 saved += 1
     db.commit()
+    try:
+        update_peaks(now)
+    except Exception as e:
+        print("peak update failed:", type(e).__name__)
     check_exits(now)
     check_profits(now)
     print(f"{time.strftime('%H:%M:%S')} following {len(rows)} alerted pools, "

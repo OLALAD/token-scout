@@ -274,8 +274,9 @@ def summary_section():
     for chain, pool, t0, entry, fdv in alerts:
         px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? "
                                    "AND ts>=? ORDER BY ts", (chain, pool, t0)) if p]
+        pk = ns["chart_peak"](db, chain, pool)
         if entry and px:
-            res.append(((px[-1] / entry - 1) * 100, (max(px) / entry - 1) * 100,
+            res.append(((px[-1] / entry - 1) * 100, (max(px + pk) / entry - 1) * 100,
                         (min(px) / entry - 1) * 100, fdv or 0))
     if not res:
         return ""
@@ -335,8 +336,9 @@ def trials_section():
     for chain, pool, sent, entry, flags in q(db, "SELECT a.chain, a.pool, a.sent_at, a.price_usd, COALESCE(f.flags,'') "
                                                   "FROM momentum_alerts a LEFT JOIN alert_flags f ON f.chain=a.chain AND f.pool=a.pool"):
         px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (chain, pool, sent)) if p]
+        pk = ns["chart_peak"](db, chain, pool)
         if entry and px:
-            out.append(([x for x in flags.split(",") if x], (px[-1] / entry - 1) * 100, (max(px) / entry - 1) * 100))
+            out.append(([x for x in flags.split(",") if x], (px[-1] / entry - 1) * 100, (max(px + pk) / entry - 1) * 100))
     flagged = [o for o in out if o[0]]
     if not flagged:
         return ""

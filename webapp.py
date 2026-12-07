@@ -33,6 +33,15 @@ def connect():
     return sqlite3.connect(f"file:{DB_FILE}?mode=ro", uri=True, timeout=30)
 
 
+def chart_peak(db, chain, pool):
+    """Highest real chart price since the alert (list of 0 or 1 values). Safe if the table does not exist yet."""
+    try:
+        r = db.execute("SELECT high FROM alert_peaks WHERE chain = ? AND pool = ?", (chain, pool)).fetchone()
+        return [r[0]] if r and r[0] else []
+    except Exception:
+        return []
+
+
 def _page_start():
     try:
         return float(open("page_start.txt").read().strip())
@@ -163,7 +172,8 @@ def home():
         prices = [p for _, p, _f in rows if p]
         mcap_now = next((f for _, p, f in reversed(rows) if p and f), None)
         latest = pct(prices[-1], entry) if prices else None
-        best = pct(max(prices), entry) if prices else None
+        pk = chart_peak(db, chain, pool)
+        best = pct(max(prices + pk), entry) if prices else None
         worst = pct(min(prices), entry) if prices else None
         warns = q(db, "SELECT kind FROM exit_warnings WHERE chain = ? AND pool = ?", (chain, pool))
         chips = ""
@@ -244,7 +254,8 @@ def coin(chain, pool):
                  "AND pool = ? AND ts >= ? ORDER BY ts", (chain, pool, sent_at))
     prices = [(t, p) for t, p, _, _ in rows if p]
     latest = pct(prices[-1][1], entry) if prices else None
-    best = pct(max(p for _, p in prices), entry) if prices else None
+    pk = chart_peak(db, chain, pool)
+    best = pct(max([p for _, p in prices] + pk), entry) if prices else None
     worst = pct(min(p for _, p in prices), entry) if prices else None
     liq_now = rows[-1][3] if rows else 0
     mcap_now = next((f for _, p, f, _l in reversed(rows) if p and f), None)
