@@ -1,8 +1,9 @@
 import sqlite3, time
 db = sqlite3.connect("tokens.db")
 now = time.time()
-rows = db.execute("SELECT symbol, chain, pool, sent_at, score, risk, fdv, price_usd FROM momentum_alerts WHERE sent_at>? ORDER BY sent_at", (now - 30*3600,)).fetchall()
-print("ALERTS IN THE LAST 30 HOURS:", len(rows))
+start = float(open("page_start.txt").read().strip())
+rows = db.execute("SELECT symbol, chain, pool, sent_at, score, risk, fdv, price_usd FROM momentum_alerts WHERE sent_at>=? ORDER BY sent_at", (start,)).fetchall()
+print("NEW ALERTS SINCE THE PAGE WAS CLEARED:", len(rows))
 for sym, ch, pool, t, score, risk, fdv, entry in rows:
     pr = [r for r in db.execute("SELECT ts, price_usd, fdv, liquidity FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, t)) if r[1]]
     c = db.execute("SELECT age_h, h1, h6, h24, buyers1 FROM candidates WHERE chain=? AND pool=?", (ch, pool)).fetchone()
