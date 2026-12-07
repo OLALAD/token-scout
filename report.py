@@ -105,8 +105,15 @@ def momentum_section():
                    entry=r[4], mcap=r[5]) for r in rows]
 
     def series(a):
-        return q("SELECT ts, price_usd FROM alert_prices WHERE chain = ? AND pool = ?",
-                 (a["chain"], a["pool"]))
+        rows = list(q("SELECT ts, price_usd FROM alert_prices WHERE chain = ? AND pool = ?",
+                      (a["chain"], a["pool"])))
+        try:   # the real chart high, so quick spikes between price samples are counted
+            hi = q("SELECT high FROM alert_peaks WHERE chain = ? AND pool = ?", (a["chain"], a["pool"]))
+            if hi and hi[0][0]:
+                rows.append((a["sent_at"] + 1, hi[0][0]))
+        except Exception:
+            pass
+        return rows
 
     return analyze(alerts, MOMENTUM_HORIZONS, 15 * 60, series)
 

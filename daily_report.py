@@ -36,6 +36,25 @@ def run(script, *args):
         return f"({script} failed: {type(e).__name__})"
 
 
+def newest_rows(text, limit):
+    """Keep the table header and the NEWEST alert rows that fit (the table is oldest first)."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    lines = text.split("\n")
+    hdr = next((i for i, l in enumerate(lines) if l.startswith("Token")), None)
+    if hdr is None:
+        return cut(text, limit)
+    end = hdr + 1
+    while end < len(lines) and lines[end].strip() and not lines[end].startswith("="):
+        end += 1
+    rows = lines[hdr + 1:end]
+    head, tail = lines[:hdr + 1], lines[end:]
+    while rows and len("\n".join(head + ["(older alerts not shown)"] + rows + tail)) > limit:
+        rows.pop(0)
+    return "\n".join(head + ["(older alerts not shown)"] + rows + tail)
+
+
 def cut(text, limit):
     """Shorten at a line boundary so no line is chopped in half."""
     text = text.strip()
@@ -46,7 +65,7 @@ def cut(text, limit):
 
 parts = [
     "DAILY REPORT " + time.strftime("%Y-%m-%d"),
-    cut(run("report.py").split("EARLY-LAUNCH ALERTS")[0], 2300),
+    newest_rows(run("report.py").split("EARLY-LAUNCH ALERTS")[0], 2300),
     cut(run("shadow.py"), 1000),
     cut(run("candidates.py"), 1000),
 ]
