@@ -52,6 +52,7 @@ jobs:
               early) python earlycheck.py ;;
               age) python agecheck.py ;;
               signals) python signaltest.py ;;
+              peaks) python peakcheck.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
