@@ -150,7 +150,7 @@ def home():
     alerts = q(db, "SELECT chain, pool, symbol, sent_at, score, risk, price_usd, fdv "
                    "FROM momentum_alerts WHERE sent_at >= ? ORDER BY sent_at DESC LIMIT 100", (PAGE_START,))
     n_all = len(q(db, "SELECT 1 FROM momentum_alerts WHERE sent_at >= ?", (PAGE_START,)))
-    n_day = len(q(db, "SELECT 1 FROM momentum_alerts WHERE sent_at > ?", (time.time() - 86400,)))
+    n_day = len(q(db, "SELECT 1 FROM momentum_alerts WHERE sent_at > ?", (max(time.time() - 86400, PAGE_START),)))
     last_scan = (q(db, "SELECT MAX(ts) FROM momentum_log") or [(None,)])[0][0]
     last_price = (q(db, "SELECT MAX(ts) FROM alert_prices") or [(None,)])[0][0]
     scan_cls = "ok" if last_scan and time.time() - last_scan < 3600 else "stale"
