@@ -361,43 +361,39 @@ def trials_section():
 
 
 def daily_section():
-    """Paper results per day (Lagos time): what $100 per alert would be worth. Not real trades."""
+    """Per day (Nigeria time): coins in profit and coins in loss, with the average multiple (x) on each side."""
     import time as _t
     db = ns["connect"]()
     q, esc = ns["q"], ns["esc"]
-    alerts = q(db, "SELECT chain, pool, symbol, sent_at, price_usd FROM momentum_alerts WHERE sent_at >= ? ORDER BY sent_at", (ns["PAGE_START"],))
+    alerts = q(db, "SELECT chain, pool, sent_at, price_usd FROM momentum_alerts WHERE sent_at >= ? ORDER BY sent_at", (ns["PAGE_START"],))
     days = {}
-    for chain, pool, sym, t0, entry in alerts:
+    for chain, pool, t0, entry in alerts:
         px = [p for (p,) in q(db, "SELECT price_usd FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (chain, pool, t0)) if p]
         if not entry or not px:
             continue
-        held = px[-1] / entry - 1
-        hit = q(db, "SELECT 1 FROM profit_alerts WHERE chain=? AND pool=? AND kind IN ('up20','up30','up60','up100','up200') LIMIT 1", (chain, pool))
-        sold = 0.20 if hit else held
         day = _t.strftime("%a %d %b", _t.gmtime(t0 + 3600))
-        days.setdefault(day, []).append((held, sold, bool(hit)))
+        days.setdefault(day, []).append(px[-1] / entry)
     if not days:
         return ""
-    def money(x):
-        cls = "up" if x > 0 else "down" if x < 0 else "muted"
-        return f'<span class="{cls}">{"+" if x > 0 else "-" if x < 0 else ""}${abs(x):,.0f}</span>'
-    rows, tot_h, tot_s, tot_n = [], 0.0, 0.0, 0
+    def side(g, up):
+        v = [m for m in g if (m > 1) == up]
+        if not v:
+            return '<span class="muted">none</span>'
+        avg = sum(v) / len(v)
+        cls = "up" if up else "down"
+        return f'{len(v)} coin{"s" if len(v) != 1 else ""} &middot; <b class="{cls}">{avg:.2f}x</b>'
+    rows, allm = [], []
     for day, g in reversed(list(days.items())):
-        h = sum(x[0] for x in g) * 100
-        sv = sum(x[1] for x in g) * 100
-        tot_h += h; tot_s += sv; tot_n += len(g)
+        allm += g
         rows.append(f"<tr><td>{esc(day)}</td><td class=\"num\">{len(g)}</td>"
-                    f"<td class=\"num\">{sum(1 for x in g if x[2])}</td>"
-                    f"<td class=\"num\">{money(h)}</td><td class=\"num\">{money(sv)}</td></tr>")
-    rows.append(f"<tr><td><b>Total</b></td><td class=\"num\"><b>{tot_n}</b></td><td class=\"num\"></td>"
-                f"<td class=\"num\"><b>{money(tot_h)}</b></td><td class=\"num\"><b>{money(tot_s)}</b></td></tr>")
-    note = ("Paper results, not real trades: $100 per alert, at the alert price, before fees and slippage. "
-            "<b>Held to now</b> = still holding at the latest price. "
-            "<b>Sold at +20%</b> = sold at +20% if the coin sent a profit alert, otherwise still holding. "
+                    f"<td class=\"num\">{side(g, True)}</td><td class=\"num\">{side(g, False)}</td></tr>")
+    rows.append(f"<tr><td><b>Total</b></td><td class=\"num\"><b>{len(allm)}</b></td>"
+                f"<td class=\"num\">{side(allm, True)}</td><td class=\"num\">{side(allm, False)}</td></tr>")
+    note = ("Average multiple (x) of each group at the latest price, compared with the alert price. "
             "Today's row keeps changing. Small sample: a trend, not proof. Days are in Nigeria time.")
-    return ("<h2>Daily results (paper)</h2><div class=\"box scroll\"><table><tr><th>Day</th>"
-            "<th class=\"num\">Alerts</th><th class=\"num\">Reached +20%</th>"
-            "<th class=\"num\">Held to now</th><th class=\"num\">Sold at +20%</th></tr>"
+    return ("<h2>Daily results</h2><div class=\"box scroll\"><table><tr><th>Day</th>"
+            "<th class=\"num\">Alerts</th><th class=\"num\">In profit now</th>"
+            "<th class=\"num\">In loss now</th></tr>"
             + "".join(rows) + f"</table></div><div class=\"sub\">{note}</div>")
 
 
