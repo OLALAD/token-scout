@@ -524,7 +524,7 @@ def one_cycle():
                 if bad:
                     info["risk"] += 10
                     info["reasons"].append("Warning: a wallet that was busy in 2+ of our faded alerts is trading this coin (+10 risk)")
-                    if info["risk"] > MAX_RISK:
+                    if len(bad) >= 5 or info["risk"] > MAX_RISK:
                         shadow_log(db, network, pool, info, "repeat wallets", now)
                         print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
                         continue
@@ -579,6 +579,10 @@ def one_cycle():
                         shadow_log(db, network, pool, info, "creator rugged before", now)
                         print("(skipped " + info["symbol"] + " on " + network + ": " + note + ")")
                         continue
+                    if note:
+                        info["reasons"].append(note if note.startswith("RugCheck score") else "RugCheck: " + note)
+                    if "unavailable" in (note or ""):
+                        info["reasons"].append("RugCheck did not answer, creator history not checked")
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:
