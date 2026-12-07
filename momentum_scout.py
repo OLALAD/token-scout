@@ -11,6 +11,7 @@ from dupes import same_symbol_count, larger_same_symbol
 from nearmiss import log_near_miss
 from candidates import log_candidate
 import os
+import re
 import sqlite3
 import time
 from collections import Counter
@@ -168,18 +169,35 @@ def solana_holder_check(mint):
     return True, "", summary
 
 
+_lp_locked = {}      # (network, token) -> share of the liquidity tokens that is locked or burned (0..1), or None
+
+
 def evm_security_check(network, token):
+    info = {}
     try:
-        r = requests.get(
-            f"https://api.gopluslabs.io/api/v1/token_security/{NETWORKS[network]}",
-            params={"contract_addresses": token}, timeout=20)
-        r.raise_for_status()
-        info = (r.json().get("result") or {}).get(token.lower()) or {}
+        for attempt in range(4):
+            r = requests.get(
+                f"https://api.gopluslabs.io/api/v1/token_security/{NETWORKS[network]}",
+                params={"contract_addresses": token}, timeout=20)
+            r.raise_for_status()
+            body = r.json()
+            info = (body.get("result") or {}).get(token.lower()) or {}
+            if info or body.get("code") != 4029:      # 4029 = GoPlus says "too many requests", try again
+                break
+            time.sleep(3 + 3 * attempt)
     except Exception as e:
         print("Security check failed:", type(e).__name__)
         return True, "", "Security check unavailable"
     if not info:
         return True, "", "Security data not available for this token"
+    lps = info.get("lp_holders") or []
+    if lps:
+        dead = {"0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead"}
+        _lp_locked[(network, token.lower())] = sum(
+            num(h.get("percent")) for h in lps
+            if str(h.get("is_locked")) == "1" or (h.get("address") or "").lower() in dead)
+    else:
+        _lp_locked[(network, token.lower())] = None
 
     buy_tax = num(info.get("buy_tax"))
     sell_tax = num(info.get("sell_tax"))
@@ -305,8 +323,9 @@ def assess(a):
         risk += 20
         reasons.append(f"Warning: already up {h24:.0f}% in 24h, late entry risk")
 
+    v3 = bool(re.search(r"\d+(\.\d+)?%\s*$", name))      # a fee tier in the pool name means a V3/V4 style pool
     return {
-        "symbol": symbol, "age_h": age_h, "fdv": fdv, "liq": liq,
+        "v3": v3, "symbol": symbol, "age_h": age_h, "fdv": fdv, "liq": liq,
         "buys": buys, "sells": sells, "buyers": buyers, "vol1": vol1,
         "h1": h1, "h6": h6, "h24": h24,
         "price": num(a.get("base_token_price_usd")),
@@ -522,6 +541,20 @@ def one_cycle():
                         continue
                     if note:
                         info["reasons"].append(note)
+                    locked = _lp_locked.get((network, token.lower()))
+                    if info.get("v3"):
+                        info["risk"] += 10
+                        info["reasons"].append("Warning: V3/V4-style pool, whether its liquidity is locked cannot be verified (+10 risk)")
+                        if info["risk"] > MAX_RISK:
+                            shadow_log(db, network, pool, info, "liquidity lock unverified", now)
+                            print("(skipped " + info["symbol"] + " on " + network + ": V3 pool, lock unverified, over risk limit)")
+                            continue
+                    elif locked is not None:
+                        if locked < 0.5:
+                            shadow_log(db, network, pool, info, "liquidity not locked", now)
+                            print("(skipped " + info["symbol"] + " on " + network + f": only {locked * 100:.0f}% of liquidity locked or burned)")
+                            continue
+                        info["reasons"].append(f"Liquidity: {locked * 100:.0f}% of liquidity tokens locked or burned")
                 if network == "solana":
                     try:
                         from lpguard import wallet_made_pool

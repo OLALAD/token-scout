@@ -171,6 +171,7 @@ WHY = {
     "creator rugged before": "RugCheck reports that the wallet that made this token has rugged other tokens before.",
     "honeypot or high tax": "honeypot.is says it cannot be sold, or its buy or sell tax is above 30%.",
     "liquidity not locked": "The pool was created by an ordinary wallet, which holds the liquidity tokens and can pull the liquidity at any time.",
+    "liquidity lock unverified": "A V3/V4-style pool: its liquidity lock cannot be verified, and that extra risk pushed it over the limit.",
     "weak momentum": "Its price was up less than 10% in the last hour (or falling), so it did not show clear momentum. Several rugs and fades started from this.",
     "borderline risk": "Its risk was between 46 and 50 and either the 1-hour price was not rising or liquidity was under $15k.",
     "risk above limit": "Its risk score was above the limit of 60, so no alert was sent.",
