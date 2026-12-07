@@ -67,6 +67,10 @@ jobs:
         continue-on-error: true
         run: python heartbeat.py || true
 
+      - name: Dev watch (new launches by watched wallets)
+        continue-on-error: true
+        run: python devwatch.py || true
+
       - name: Build the web page
         run: python build_site.py || true
 

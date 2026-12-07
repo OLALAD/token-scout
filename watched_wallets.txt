@@ -1,0 +1,2 @@
+# wallet label   (one per line; the scanner checks these wallets every run and messages you when one launches a new coin)
+EGGuvXireJ5CVbpBpkAFNFeo3x9yBG16P6ztQGcrYP9n SATINU-dev
