@@ -72,6 +72,7 @@ jobs:
               newrules) python newrules.py ;;
               skipreal) python skipreal.py ;;
               closecall) python closecall.py ;;
+              ethtest) python ethtest.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -79,6 +80,7 @@ jobs:
               newrules) python newrules.py ;;
               skipreal) python skipreal.py ;;
               closecall) python closecall.py ;;
+              ethtest) python ethtest.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
