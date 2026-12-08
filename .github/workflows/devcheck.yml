@@ -65,6 +65,7 @@ jobs:
               knife) python kniferesult.py ;;
               effect) python ruleeffect.py ;;
               blockedwin) python blockedwin.py ;;
+              scanned) python scanned.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
