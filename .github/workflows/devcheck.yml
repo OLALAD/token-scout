@@ -66,7 +66,9 @@ jobs:
               effect) python ruleeffect.py ;;
               blockedwin) python blockedwin.py ;;
               scanned) python scanned.py ;;
+              scannednow) python scannednow.py ;;
               scanned) python scanned.py ;;
+              scannednow) python scannednow.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
