@@ -59,6 +59,7 @@ jobs:
               dev:*) python devwallet.py "${MINT#dev:}" ;;
               devwatch) python devwatch.py ;;
               alertfeat) python alertfeat.py ;;
+              satcompare) python satcompare.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
