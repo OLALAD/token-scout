@@ -69,10 +69,12 @@ jobs:
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
               ethlive) python ethlive.py ;;
+              newrules) python newrules.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
               ethlive) python ethlive.py ;;
+              newrules) python newrules.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
