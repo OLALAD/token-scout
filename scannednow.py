@@ -3,7 +3,7 @@ import sqlite3, time, requests
 db = sqlite3.connect("tokens.db")
 now = time.time()
 M = {"solana": "solana", "eth": "ethereum", "ethereum": "ethereum", "bsc": "bsc", "base": "base"}
-rows = db.execute("SELECT chain,pool,symbol,first_seen,price0,liq0,age_h FROM candidates WHERE first_seen>? AND price0>0 ORDER BY first_seen", (now-6*3600,)).fetchall()
+rows = db.execute("SELECT chain,pool,symbol,first_seen,price0,liq0,age_h FROM candidates WHERE first_seen>? AND price0>0 ORDER BY first_seen", (now-5*3600,)).fetchall()
 alerted = {(r[0], r[1]) for r in db.execute("SELECT chain,pool FROM momentum_alerts")}
 skipped = {(r[0], r[1]): r[2] for r in db.execute("SELECT chain,pool,reason FROM shadow")}
 out = []
