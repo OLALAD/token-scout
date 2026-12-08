@@ -501,6 +501,11 @@ def one_cycle():
                     shadow_log(db, network, pool, info, "falling knife", now)
                     print("(skipped " + info["symbol"] + " on " + network + ": falling knife)")
                     continue
+                if info["h24"] < 100:
+                    # Trial (Dec 8): of 10 alerts with a 24h change under +100%, all 10 died.
+                    shadow_log(db, network, pool, info, "no big run", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": no big run, 24h change under +100%)")
+                    continue
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
