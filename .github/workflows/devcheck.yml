@@ -62,6 +62,7 @@ jobs:
               satcompare) python satcompare.py ;;
               sigpost) python sigpost.py ;;
               chartfeat) python chartfeat.py ;;
+              knife) python kniferesult.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
