@@ -285,7 +285,8 @@ def coin(chain, pool):
     warns = q(db, "SELECT kind, sent_at FROM exit_warnings WHERE chain = ? AND pool = ? "
                   "ORDER BY sent_at", (chain, pool))
     names = {"drop25": "Down 25% from peak", "drop50": "Down 50% from peak",
-             "liq30": "Liquidity fell 30%"}
+             "liq30": "Liquidity fell 30%", "liq15": "Liquidity fell 15% (early)",
+             "trail15": "Fell 15% from peak"}
     warn_html = "".join(f'<div class="down">{esc(names.get(k, k))} &middot; {esc(when(t))}</div>'
                         for k, t in warns) or '<div class="muted">No exit warnings sent.</div>'
 

@@ -116,6 +116,8 @@ def check_exits(now):
             checks.append(("trail15", "fell 15% from its peak after being up 20% or more. Consider taking profit"))
         if liq_peak and liq_now <= liq_peak * 0.7:
             checks.append(("liq30", "liquidity fell 30% or more"))
+        elif liq_peak and liq_now <= liq_peak * 0.85 and now - sent_at <= 3600:
+            checks.append(("liq15", "liquidity fell 15% or more in the first hour. So far, every coin of ours that lost this much liquidity this early died"))
         for kind, why in checks:
             done = db.execute(
                 "SELECT 1 FROM exit_warnings WHERE chain = ? AND pool = ? AND kind = ?",
@@ -138,6 +140,9 @@ def check_exits(now):
                 if kind == "drop50":
                     db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
                                (chain, pool, "drop25", now))
+                if kind == "liq30":
+                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
+                               (chain, pool, "liq15", now))
                 db.commit()
                 print(f"  exit warning sent: {symbol} ({kind})")
 
