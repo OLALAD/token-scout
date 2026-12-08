@@ -61,6 +61,7 @@ jobs:
               alertfeat) python alertfeat.py ;;
               satcompare) python satcompare.py ;;
               sigpost) python sigpost.py ;;
+              chartfeat) python chartfeat.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
