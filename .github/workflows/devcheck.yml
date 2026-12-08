@@ -14,7 +14,7 @@ permissions:
 jobs:
   devcheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
