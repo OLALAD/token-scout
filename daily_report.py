@@ -65,7 +65,8 @@ def cut(text, limit):
 
 parts = [
     "DAILY REPORT " + time.strftime("%Y-%m-%d"),
-    newest_rows(run("report.py").split("EARLY-LAUNCH ALERTS")[0], 2300),
+    cut(run("scoreboard.py"), 700),
+    newest_rows(run("report.py").split("EARLY-LAUNCH ALERTS")[0], 2200),
     cut(run("shadow.py"), 1000),
     cut(run("candidates.py"), 1000),
 ]

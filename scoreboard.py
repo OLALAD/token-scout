@@ -1,0 +1,31 @@
+"""scoreboard.py: one short results summary of every alert we have sent (real chart peaks where we have them)."""
+import sqlite3, time
+db = sqlite3.connect("tokens.db")
+now = time.time()
+try: db.execute("SELECT 1 FROM alert_peaks LIMIT 1"); has_peaks = True
+except Exception: has_peaks = False
+rows = db.execute("SELECT chain,pool,symbol,sent_at,price_usd FROM momentum_alerts WHERE price_usd>0 ORDER BY sent_at").fetchall()
+def stats(since, label):
+    n = peak15 = peak2 = up = dead = 0
+    for ch, pool, sym, sent, p0 in rows:
+        if sent < since or now - sent < 3 * 3600: continue      # give each alert 3 hours before it counts
+        ps = db.execute("SELECT price_usd, liquidity FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, sent)).fetchall()
+        if not ps: continue
+        hi = max([p[0] for p in ps if p[0]] + [p0])
+        if has_peaks:
+            r = db.execute("SELECT high FROM alert_peaks WHERE chain=? AND pool=?", (ch, pool)).fetchone()
+            if r and r[0]: hi = max(hi, r[0])
+        last, liq = ps[-1]
+        n += 1
+        peak15 += hi / p0 >= 1.5
+        peak2 += hi / p0 >= 2
+        x = (last or 0) / p0
+        up += x >= 1
+        dead += (x < 0.3 or (liq is not None and liq < 3000))
+    if not n: return label + ": no settled alerts yet"
+    pct = lambda k: f"{100 * k // n}%"
+    return f"{label}: {n} alerts | reached 1.5x: {peak15} ({pct(peak15)}) | reached 2x: {peak2} ({pct(peak2)}) | last price above alert: {up} ({pct(up)}) | dead: {dead} ({pct(dead)})"
+print("SCOREBOARD (alerts older than 3h)")
+print(stats(now - 86400, "last 24h"))
+print(stats(now - 7 * 86400, "last 7 days"))
+print(stats(0, "all time"))

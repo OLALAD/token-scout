@@ -73,6 +73,7 @@ jobs:
               skipreal) python skipreal.py ;;
               closecall) python closecall.py ;;
               ethtest) python ethtest.py ;;
+              scoreboard) python scoreboard.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -81,6 +82,7 @@ jobs:
               skipreal) python skipreal.py ;;
               closecall) python closecall.py ;;
               ethtest) python ethtest.py ;;
+              scoreboard) python scoreboard.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
