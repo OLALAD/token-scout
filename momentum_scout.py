@@ -506,6 +506,11 @@ def one_cycle():
                     shadow_log(db, network, pool, info, "no big run", now)
                     print("(skipped " + info["symbol"] + " on " + network + ": no big run, 24h change under +100%)")
                     continue
+                if info["age_h"] < 2:
+                    # Trial (Dec 8): of 13 alerts under 2h old, none ended above 1x and 11 died.
+                    shadow_log(db, network, pool, info, "too young", now)
+                    print("(skipped " + info["symbol"] + " on " + network + ": too young, under 2 hours old)")
+                    continue
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
