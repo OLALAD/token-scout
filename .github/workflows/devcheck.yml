@@ -63,6 +63,7 @@ jobs:
               sigpost) python sigpost.py ;;
               chartfeat) python chartfeat.py ;;
               knife) python kniferesult.py ;;
+              effect) python ruleeffect.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
