@@ -58,6 +58,7 @@ jobs:
               report) FORCE=1 python daily_report.py ;;
               dev:*) python devwallet.py "${MINT#dev:}" ;;
               devwatch) python devwatch.py ;;
+              alertfeat) python alertfeat.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
