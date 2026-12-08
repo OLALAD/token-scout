@@ -525,6 +525,11 @@ def one_cycle():
                             shadow_log(db, network, pool, info, "unverified token", now)
                             print("(skipped " + info["symbol"] + " on " + network + ": unverified token)")
                             continue
+                db.execute("CREATE TABLE IF NOT EXISTS repeat_block (chain TEXT, pool TEXT, ts REAL, PRIMARY KEY (chain, pool))")
+                if db.execute("SELECT 1 FROM repeat_block WHERE chain=? AND pool=? AND ts>?", (network, pool, now - 86400)).fetchone():
+                    # Skip memory (Dec 8): MIAOMIAO was skipped, then alerted 9 min later when fewer repeat wallets showed up.
+                    print("(skipped " + info["symbol"] + " on " + network + ": blocked earlier for repeat wallets, 24h memory)")
+                    continue
                 try:
                     from ringcheck import repeat_wallets
                     bad = repeat_wallets(db, network, pool)
@@ -534,7 +539,9 @@ def one_cycle():
                 if bad:
                     info["risk"] += 10
                     info["reasons"].append("Warning: a wallet that was busy in 2+ of our faded alerts is trading this coin (+10 risk)")
-                    if len(bad) >= 5 or info["risk"] > MAX_RISK:
+                    if len(bad) >= 5 or info["risk"] >= MAX_RISK:
+                        db.execute("INSERT OR REPLACE INTO repeat_block VALUES (?,?,?)", (network, pool, now))
+                        db.commit()
                         shadow_log(db, network, pool, info, "repeat wallets", now)
                         print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
                         continue
