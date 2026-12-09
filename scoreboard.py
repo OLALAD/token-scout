@@ -25,7 +25,32 @@ def stats(since, label):
     if not n: return label + ": no settled alerts yet"
     pct = lambda k: f"{100 * k // n}%"
     return f"{label}: {n} alerts | reached 1.5x: {peak15} ({pct(peak15)}) | reached 2x: {peak2} ({pct(peak2)}) | last price above alert: {up} ({pct(up)}) | dead: {dead} ({pct(dead)})"
+def paper(since, label, tp=1.5, sl=0.30):
+    """Approximate paper result of 'sell at 1.5x, stop at -30%', from our saved price checks (no fees, no slippage, entry at alert price)."""
+    tot = n = wins = 0
+    for ch, pool, sym, sent, p0 in rows:
+        if sent < since or now - sent < 3 * 3600: continue
+        ps = db.execute("SELECT price_usd, liquidity FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, sent)).fetchall()
+        if not ps: continue
+        hi = None
+        if has_peaks:
+            r = db.execute("SELECT high FROM alert_peaks WHERE chain=? AND pool=?", (ch, pool)).fetchone()
+            hi = r[0] if r and r[0] else None
+        out = None
+        for price, liq in ps:
+            x = 0.0 if (price is None or price <= 1e-12 or (liq is not None and liq < 100)) else price / p0
+            if x <= 1 - sl: out = 1 - sl; break
+            if x >= tp: out = tp; break
+        if out is None and hi and hi / p0 >= tp: out = tp          # peaked at the target and never touched the stop in our checks
+        if out is None:
+            price, liq = ps[-1]
+            out = 0.0 if (price is None or price <= 1e-12 or (liq is not None and liq < 100)) else price / p0
+        n += 1; tot += out; wins += (out >= tp)
+    return f"{label}: {n} alerts | avg {tot / n:.2f}x | hit target {wins}" if n else label + ": none yet"
 print("SCOREBOARD (alerts older than 3h)")
 print(stats(now - 86400, "last 24h"))
 print(stats(now - 7 * 86400, "last 7 days"))
 print(stats(0, "all time"))
+print("PAPER TEST: sell at 1.5x or stop at -30% (1.00x = break even, approx, no fees)")
+print(paper(now - 86400, "last 24h"))
+print(paper(now - 7 * 86400, "last 7 days"))
