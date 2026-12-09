@@ -80,6 +80,7 @@ jobs:
               nobigrun) python nobigrun.py ;;
               profitreview) python profitreview.py ;;
               stopsim) python stopsim.py ;;
+              youngstudy) python youngstudy.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -95,6 +96,7 @@ jobs:
               nobigrun) python nobigrun.py ;;
               profitreview) python profitreview.py ;;
               stopsim) python stopsim.py ;;
+              youngstudy) python youngstudy.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
