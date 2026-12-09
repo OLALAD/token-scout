@@ -78,6 +78,7 @@ jobs:
               shadow6) python shadow6.py ;;
               jose) python jose.py ;;
               nobigrun) python nobigrun.py ;;
+              profitreview) python profitreview.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -91,6 +92,7 @@ jobs:
               shadow6) python shadow6.py ;;
               jose) python jose.py ;;
               nobigrun) python nobigrun.py ;;
+              profitreview) python profitreview.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
