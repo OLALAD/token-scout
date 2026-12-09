@@ -82,6 +82,7 @@ jobs:
               stopsim) python stopsim.py ;;
               youngstudy) python youngstudy.py ;;
               youngrules) python youngrules.py ;;
+              creatorrisk) python creatorrisk.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -99,6 +100,7 @@ jobs:
               stopsim) python stopsim.py ;;
               youngstudy) python youngstudy.py ;;
               youngrules) python youngrules.py ;;
+              creatorrisk) python creatorrisk.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
