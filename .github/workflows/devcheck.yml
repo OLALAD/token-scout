@@ -79,6 +79,7 @@ jobs:
               jose) python jose.py ;;
               nobigrun) python nobigrun.py ;;
               profitreview) python profitreview.py ;;
+              stopsim) python stopsim.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -93,6 +94,7 @@ jobs:
               jose) python jose.py ;;
               nobigrun) python nobigrun.py ;;
               profitreview) python profitreview.py ;;
+              stopsim) python stopsim.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
