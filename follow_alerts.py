@@ -193,8 +193,10 @@ def check_profits(now):
 
 def update_peaks(now, limit=3):
     """The price samples miss quick spikes between rounds. Read the real chart highs (max price since the alert)."""
+    db.execute("CREATE TABLE IF NOT EXISTS watch_alerts (chain TEXT, pool TEXT, symbol TEXT, reason TEXT, sent_at REAL, price_usd REAL, fdv REAL, PRIMARY KEY (chain, pool))")
     rows = db.execute(
-        "SELECT a.chain, a.pool, a.sent_at FROM momentum_alerts a LEFT JOIN alert_peaks k ON k.chain=a.chain AND k.pool=a.pool "
+        "SELECT a.chain, a.pool, a.sent_at FROM (SELECT chain, pool, sent_at FROM momentum_alerts UNION ALL "
+        "SELECT chain, pool, sent_at FROM watch_alerts) a LEFT JOIN alert_peaks k ON k.chain=a.chain AND k.pool=a.pool "
         "WHERE a.sent_at > ? AND COALESCE(k.checked, 0) < ? ORDER BY COALESCE(k.checked, 0) LIMIT ?",
         (now - FOLLOW_FOR, now - 900, limit)).fetchall()
     for chain, pool, sent in rows:

@@ -265,6 +265,37 @@ def shadow_section():
     return out
 
 
+def watch_section():
+    """Every HIGH RISK WATCH message we sent, with the real chart peak and where it is now."""
+    db = ns["connect"]()
+    q, esc, money, pct_html = ns["q"], ns["esc"], ns["money"], ns["pct_html"]
+    try:
+        rows = q(db, "SELECT chain, pool, symbol, reason, sent_at, price_usd, fdv FROM watch_alerts ORDER BY sent_at DESC LIMIT 60")
+    except Exception:
+        return ""
+    trs = []
+    for chain, pool, sym, reason, sent, p0, fdv in rows:
+        recs = q(db, "SELECT price_usd, liquidity FROM shadow_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (chain, pool, sent - 60))
+        px = [p for p, _ in recs if p] + ns["chart_peak"](db, chain, pool)
+        best = (max(px) / p0 - 1) * 100 if px and p0 else None
+        last = [p for p, _ in recs if p]
+        now_pct = (last[-1] / p0 - 1) * 100 if last and p0 else None
+        liq_now = recs[-1][1] if recs else None
+        dead = bool(recs) and ((liq_now is not None and liq_now < 1000) or (now_pct is not None and now_pct <= -90))
+        state = '<span class="chip warn">DEAD</span>' if dead else ('<span class="muted">tracking</span>' if recs else '<span class="muted">new</span>')
+        slug = ns["DEX_SLUG"].get(chain, chain)
+        trs.append(f"<tr><td><a href=\"https://dexscreener.com/{esc(slug)}/{esc(pool)}\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td>"
+                   f"<td>{esc(ns['when'](sent))}</td><td class=\"num\">{money(fdv)}</td>"
+                   f"<td class=\"num\">{ns['xmult'](best)}</td><td class=\"num\">{pct_html(now_pct)}</td>"
+                   f"<td class=\"num\">{money(liq_now) if liq_now is not None else '-'}</td><td>{state}</td></tr>")
+    head = ("<table><tr><th>Token</th><th>Watch reason</th><th>When</th><th class=\"num\">Mcap</th>"
+            "<th class=\"num\">Peak since</th><th class=\"num\">Now</th><th class=\"num\">Liquidity</th><th></th></tr>")
+    body = "".join(trs) or "<tr><td colspan=8 class=\"muted\">No high-risk watch messages yet.</td></tr>"
+    return ("<h2>High-risk watch (sent as a separate message)</h2><div class=\"box scroll\">" + head + body + "</table></div>"
+            "<div class=\"sub\">These coins were blocked by the too-young, creator-risk or 24h rule and sent as a labelled watch instead. "
+            "Fast flips only: most of them fail. Research tool only, not financial advice.</div>")
+
+
 def summary_section():
     import statistics
     db = ns["connect"]()
@@ -369,7 +400,7 @@ except Exception as e:
 if summ:
     home_html = home_html.replace("<h2>Alerted coins", summ + "<h2>Alerted coins", 1)
 extra = ""
-for fn in (shadow_section,):
+for fn in (watch_section, shadow_section):
     try:
         extra += fn()
     except Exception as e:
