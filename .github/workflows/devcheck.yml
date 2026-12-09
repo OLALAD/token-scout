@@ -75,6 +75,7 @@ jobs:
               ethtest) python ethtest.py ;;
               scoreboard) python scoreboard.py ;;
               pumpnow) python pumpnow.py ;;
+              shadow6) python shadow6.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -85,6 +86,7 @@ jobs:
               ethtest) python ethtest.py ;;
               scoreboard) python scoreboard.py ;;
               pumpnow) python pumpnow.py ;;
+              shadow6) python shadow6.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
