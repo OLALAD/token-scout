@@ -74,6 +74,7 @@ jobs:
               closecall) python closecall.py ;;
               ethtest) python ethtest.py ;;
               scoreboard) python scoreboard.py ;;
+              pumpnow) python pumpnow.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -83,6 +84,7 @@ jobs:
               closecall) python closecall.py ;;
               ethtest) python ethtest.py ;;
               scoreboard) python scoreboard.py ;;
+              pumpnow) python pumpnow.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
