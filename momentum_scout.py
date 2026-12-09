@@ -502,13 +502,12 @@ def one_cycle():
                     print("(skipped " + info["symbol"] + " on " + network + ": falling knife)")
                     continue
                 if info["h24"] < 100:
-                    # Trial (restored Dec 9): of 12 alerts with a 24h change under +100%, all died (incl. MEME, GRINDOOR, older than 2h).
-                    shadow_log(db, network, pool, info, "no big run", now)
-                    print("(skipped " + info["symbol"] + " on " + network + ": no big run, 24h change under +100%)")
-                    continue
+                    # Watch-only since Dec 9: the wider sample (71 coins) did not support blocking these, so they are sent as a labelled HIGH RISK WATCH and tracked.
+                    watch_reason = (watch_reason + " + " if watch_reason else "") + "no big run"
+                    print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": no big run, 24h change under +100%)")
                 if info["age_h"] < 2:
                     # Trial (Dec 8): of 13 alerts under 2h old, none ended above 1x and 11 died.
-                    watch_reason = watch_reason or "too young"
+                    watch_reason = (watch_reason + " + " if watch_reason else "") + "too young"
                     print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": too young, under 2 hours old)")
                 ok, why, summary = security_check(network, token)
                 if not ok:
