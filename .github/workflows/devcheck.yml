@@ -85,6 +85,7 @@ jobs:
               creatorrisk) python creatorrisk.py ;;
               h24test) python h24test.py ;;
               latency) python latency.py ;;
+              lagreport) python lagreport.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -105,6 +106,7 @@ jobs:
               creatorrisk) python creatorrisk.py ;;
               h24test) python h24test.py ;;
               latency) python latency.py ;;
+              lagreport) python lagreport.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;

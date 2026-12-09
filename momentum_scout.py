@@ -365,6 +365,15 @@ def build_alert(network, pool, token, i):
     return "\n".join(lines)
 
 
+def log_lag(db, kind, network, pool, symbol, scan_start, t_send, t_done, ok):
+    """Remember how long it really took from the start of the scan to the moment Telegram accepted the message."""
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS alert_lag (kind TEXT, chain TEXT, pool TEXT, symbol TEXT, scan_start REAL, send_start REAL, send_done REAL, ok INTEGER)")
+        db.execute("INSERT INTO alert_lag VALUES (?,?,?,?,?,?,?,?)", (kind, network, pool, symbol, scan_start, t_send, t_done, 1 if ok else 0))
+    except Exception as e:
+        print("lag log failed:", type(e).__name__)
+
+
 def one_cycle():
     now = time.time()
     candidates = []
@@ -608,7 +617,9 @@ def one_cycle():
                         continue
                     info["label"] = "HIGH RISK WATCH (" + watch_reason + ")"
                     info["reasons"].insert(0, "Only a watch, not a normal alert: blocked by the '" + watch_reason + "' rule. Fast flip only. Paper result so far is a small loss.")
+                    t_send = time.time()
                     sent = send_telegram(build_alert(network, pool, token, info))
+                    log_lag(db, "watch", network, pool, info["symbol"], now, t_send, time.time(), sent is not False)
                     if sent is not False:
                         db.execute("INSERT OR IGNORE INTO watch_alerts VALUES (?,?,?,?,?,?,?)",
                                    (network, pool, info["symbol"], watch_reason, now, info["price"], info["fdv"]))
@@ -616,7 +627,9 @@ def one_cycle():
                         print("*** HIGH RISK WATCH: " + info["symbol"] + " on " + network + " (" + watch_reason + ")")
                     continue
                 text = build_alert(network, pool, token, info)
+                t_send = time.time()
                 sent = send_telegram(text)
+                log_lag(db, "alert", network, pool, info["symbol"], now, t_send, time.time(), sent is not False)
                 if sent is None:
                     print("\n" + text + "\n")
                 if sent is not False:
