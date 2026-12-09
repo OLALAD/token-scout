@@ -76,6 +76,7 @@ jobs:
               scoreboard) python scoreboard.py ;;
               pumpnow) python pumpnow.py ;;
               shadow6) python shadow6.py ;;
+              jose) python jose.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -87,6 +88,7 @@ jobs:
               scoreboard) python scoreboard.py ;;
               pumpnow) python pumpnow.py ;;
               shadow6) python shadow6.py ;;
+              jose) python jose.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
