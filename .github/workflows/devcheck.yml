@@ -86,6 +86,7 @@ jobs:
               h24test) python h24test.py ;;
               latency) python latency.py ;;
               lagreport) python lagreport.py ;;
+              watchlook) python watchlook.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -107,6 +108,7 @@ jobs:
               h24test) python h24test.py ;;
               latency) python latency.py ;;
               lagreport) python lagreport.py ;;
+              watchlook) python watchlook.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
