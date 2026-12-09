@@ -83,6 +83,7 @@ jobs:
               youngstudy) python youngstudy.py ;;
               youngrules) python youngrules.py ;;
               creatorrisk) python creatorrisk.py ;;
+              h24test) python h24test.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -101,6 +102,7 @@ jobs:
               youngstudy) python youngstudy.py ;;
               youngrules) python youngrules.py ;;
               creatorrisk) python creatorrisk.py ;;
+              h24test) python h24test.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
