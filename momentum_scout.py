@@ -416,6 +416,7 @@ def one_cycle():
                 rejected['lowcap rules'] += 1
                 continue
             info['label'] = lane + ' TOKEN'
+            watch_reason = None   # set when only the creator-risk or too-young rule stands in the way: sent as a HIGH RISK WATCH, not a normal alert
             passed += 1
             log_candidate(db, network, pool, a, 'passed', now, info)
 
@@ -487,9 +488,8 @@ def one_cycle():
                         dv = dev_check(token)
                         log_dev(db, network, pool, info["symbol"], dv, now)
                     if dv["risk_add"] and info["risk"] + dv["risk_add"] > MAX_RISK:
-                        print("(skipped " + info["symbol"] + ": creator risk, " + dv["note"] + ")")
-                        shadow_log(db, network, pool, info, "creator risk", now)
-                        continue
+                        watch_reason = "creator risk"
+                        print("(high-risk watch candidate " + info["symbol"] + ": creator risk, " + dv["note"] + ")")
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
@@ -508,9 +508,8 @@ def one_cycle():
                     continue
                 if info["age_h"] < 2:
                     # Trial (Dec 8): of 13 alerts under 2h old, none ended above 1x and 11 died.
-                    shadow_log(db, network, pool, info, "too young", now)
-                    print("(skipped " + info["symbol"] + " on " + network + ": too young, under 2 hours old)")
-                    continue
+                    watch_reason = watch_reason or "too young"
+                    print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": too young, under 2 hours old)")
                 ok, why, summary = security_check(network, token)
                 if not ok:
                     shadow_log(db, network, pool, info, "security check", now)
@@ -600,6 +599,23 @@ def one_cycle():
                         info["reasons"].append(note if note.startswith("RugCheck score") else "RugCheck: " + note)
                     if "unavailable" in (note or ""):
                         info["reasons"].append("RugCheck did not answer, creator history not checked")
+                if watch_reason:
+                    db.execute("CREATE TABLE IF NOT EXISTS watch_alerts (chain TEXT, pool TEXT, symbol TEXT, reason TEXT, sent_at REAL, price_usd REAL, fdv REAL, PRIMARY KEY (chain, pool))")
+                    seen_before = db.execute("SELECT 1 FROM watch_alerts WHERE chain=? AND pool=?", (network, pool)).fetchone()
+                    last_hour = db.execute("SELECT COUNT(*) FROM watch_alerts WHERE sent_at>?", (now - 3600,)).fetchone()[0]
+                    if seen_before or last_hour >= 6 or info["risk"] > 85:
+                        shadow_log(db, network, pool, info, watch_reason, now)
+                        print("(watch not sent for " + info["symbol"] + ": already sent, hourly limit, or risk too high)")
+                        continue
+                    info["label"] = "HIGH RISK WATCH (" + watch_reason + ")"
+                    info["reasons"].insert(0, "Only a watch, not a normal alert: blocked by the '" + watch_reason + "' rule. Fast flip only. Paper result so far is a small loss.")
+                    sent = send_telegram(build_alert(network, pool, token, info))
+                    if sent is not False:
+                        db.execute("INSERT OR IGNORE INTO watch_alerts VALUES (?,?,?,?,?,?,?)",
+                                   (network, pool, info["symbol"], watch_reason, now, info["price"], info["fdv"]))
+                        shadow_log(db, network, pool, info, "watch " + watch_reason, now)
+                        print("*** HIGH RISK WATCH: " + info["symbol"] + " on " + network + " (" + watch_reason + ")")
+                    continue
                 text = build_alert(network, pool, token, info)
                 sent = send_telegram(text)
                 if sent is None:

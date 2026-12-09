@@ -54,3 +54,27 @@ print(stats(0, "all time"))
 print("PAPER TEST: sell at 1.5x or stop at -30% (1.00x = break even, approx, no fees)")
 print(paper(now - 86400, "last 24h"))
 print(paper(now - 7 * 86400, "last 7 days"))
+
+def watch_paper():
+    """Paper result of the HIGH RISK WATCH messages: sell at 1.5x or stop at -30%, from saved price checks (no fees)."""
+    try:
+        rows_w = db.execute("SELECT chain,pool,symbol,reason,sent_at,price_usd FROM watch_alerts WHERE price_usd>0").fetchall()
+    except Exception:
+        return "HIGH RISK WATCH: none sent yet"
+    tot = n = wins = 0
+    for ch, pool, sym, reason, sent, p0 in rows_w:
+        if now - sent < 3 * 3600: continue
+        ps = db.execute("SELECT price_usd, liquidity FROM shadow_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, sent)).fetchall()
+        if not ps: continue
+        out = None
+        for price, liq in ps:
+            x = 0.0 if (price is None or price <= 1e-12 or (liq is not None and liq < 100)) else price / p0
+            if x <= 0.7: out = 0.7; break
+            if x >= 1.5: out = 1.5; break
+        if out is None:
+            price, liq = ps[-1]
+            out = 0.0 if (price is None or price <= 1e-12 or (liq is not None and liq < 100)) else price / p0
+        n += 1; tot += out; wins += (out >= 1.5)
+    sent_total = len(rows_w)
+    return f"HIGH RISK WATCH: {sent_total} sent, {n} settled | paper avg {tot / n:.2f}x | hit target {wins}" if n else f"HIGH RISK WATCH: {sent_total} sent, none settled yet"
+print(watch_paper())
