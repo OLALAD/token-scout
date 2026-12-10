@@ -102,6 +102,7 @@ jobs:
               sourcetest) python sourcetest.py ;;
               sincealert) python sincealert.py ;;
               funnel) python funnel.py ;;
+              blockliq) python blockliq.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -139,6 +140,7 @@ jobs:
               sourcetest) python sourcetest.py ;;
               sincealert) python sincealert.py ;;
               funnel) python funnel.py ;;
+              blockliq) python blockliq.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
