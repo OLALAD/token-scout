@@ -259,6 +259,7 @@ def one_round():
                     "INSERT INTO alert_prices VALUES (?,?,?,?,?,?)",
                     (chain, a["address"], now) + __import__("pricefix").attrs_row(a, db, "alert_prices", chain))
                 saved += 1
+            db.commit()   # release the write lock before the next (slow, rate-limited) API call
     db.commit()
     try:
         update_peaks(now)
@@ -273,7 +274,12 @@ def one_round():
 print("Alert follower started. Press CTRL + C to stop.")
 try:
     while True:
-        one_round()
+        try:
+            one_round()
+        except sqlite3.OperationalError as e:   # database busy: skip this round, keep following
+            print("round skipped (database busy):", e)
+            try: db.rollback()
+            except Exception: pass
         time.sleep(EVERY)
 except KeyboardInterrupt:
     print("\nStopped.")
