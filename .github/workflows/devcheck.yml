@@ -101,6 +101,7 @@ jobs:
               movers) python movers.py ;;
               sourcetest) python sourcetest.py ;;
               sincealert) python sincealert.py ;;
+              funnel) python funnel.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -137,6 +138,7 @@ jobs:
               movers) python movers.py ;;
               sourcetest) python sourcetest.py ;;
               sincealert) python sincealert.py ;;
+              funnel) python funnel.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
