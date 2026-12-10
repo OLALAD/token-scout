@@ -96,6 +96,7 @@ jobs:
               dblost) python dblost.py ;;
               dbsize) python dbsize.py ;;
               lanecheck) python lanecheck.py ;;
+              lanemiss) python lanemiss.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -127,6 +128,7 @@ jobs:
               dblost) python dblost.py ;;
               dbsize) python dbsize.py ;;
               lanecheck) python lanecheck.py ;;
+              lanemiss) python lanemiss.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
