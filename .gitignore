@@ -5,3 +5,5 @@
 *.log
 *.bak
 __pycache__/
+*.db-shm
+*.db-wal
