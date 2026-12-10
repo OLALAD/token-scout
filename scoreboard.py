@@ -76,7 +76,7 @@ def watch_paper():
             price, liq = ps[-1]
             out = 0.0 if (price is None or price <= 1e-12 or (liq is not None and liq < 100)) else price / p0
         n += 1; tot += out; wins += (out >= 1.5)
-        lk = reason.split(": ", 1)[0] if reason and ": " in reason and reason.split(": ", 1)[0] in ("EARLY RUNNER", "YOUNG SOLANA") else None
+        lk = reason.split(": ", 1)[0] if reason and ": " in reason and reason.split(": ", 1)[0] in ("EARLY RUNNER", "YOUNG SOLANA", "YOUNG LIQUID") else None
         if lk:
             lanes.setdefault(lk, []).append(out)
     sent_total = len(rows_w)
