@@ -234,7 +234,11 @@ def security_check(network, token):
 
 
 # ---------------------------------------------------------------- scoring
-def assess(a):
+EVM_WATCH_ONLY = {"eth", "bsc", "base"}   # on these chains the overextended cap (24h above +1000%) sends a HIGH RISK WATCH instead of blocking
+GLITCH_CHANGE_24H = 200000    # above this the number is almost certainly a data glitch
+
+
+def assess(a, allow_overextended=False):
     """Returns (info, None) if the pool passes the filters, else (None, reason)."""
     name = a.get("name") or "?"
     parts = name.split(" / ")
@@ -282,8 +286,11 @@ def assess(a):
         return None, "dust trades"
     if h1 < MIN_CHANGE_1H:
         return None, "no momentum"
+    overextended = False
     if h24 > MAX_CHANGE_24H:
-        return None, "overextended"
+        if not allow_overextended or h24 > GLITCH_CHANGE_24H:
+            return None, "overextended"
+        overextended = True
 
     reasons = []
     momentum = clamp(h1 / 25) * 20 + clamp(h6 / 50) * 15
@@ -327,7 +334,7 @@ def assess(a):
     return {
         "v3": v3, "symbol": symbol, "age_h": age_h, "fdv": fdv, "liq": liq,
         "buys": buys, "sells": sells, "buyers": buyers, "vol1": vol1,
-        "h1": h1, "h6": h6, "h24": h24,
+        "h1": h1, "h6": h6, "h24": h24, "overextended": overextended,
         "price": num(a.get("base_token_price_usd")),
         "score": score, "risk": risk, "reasons": reasons,
     }, None
@@ -408,7 +415,7 @@ def one_cycle():
         passed = 0
         for pool, (p, a) in pools.items():
             db.commit()  # never hold the database lock during slow web calls
-            info, reason = assess(a)
+            info, reason = assess(a, network in EVM_WATCH_ONLY)
             if reason:
                 rejected[reason] += 1
                 log_near_miss(db, network, pool, a, reason, now)
@@ -425,7 +432,7 @@ def one_cycle():
                 rejected['lowcap rules'] += 1
                 continue
             info['label'] = lane + ' TOKEN'
-            watch_reason = None   # set when only the creator-risk or too-young rule stands in the way: sent as a HIGH RISK WATCH, not a normal alert
+            watch_reason = "overextended" if info.get("overextended") else None   # set when only the creator-risk, too-young, 24h or overextended rule stands in the way: sent as a HIGH RISK WATCH, not a normal alert
             passed += 1
             log_candidate(db, network, pool, a, 'passed', now, info)
 
