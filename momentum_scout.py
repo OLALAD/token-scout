@@ -246,17 +246,10 @@ GLITCH_CHANGE_24H = 200000    # above this the number is almost certainly a data
 def young_lane_ok(a, age_h):
     """Lane B (Dec 10 backtest): Solana coin 15-60 min old at $600k-$2M mcap, up +100..250% in 1h. Sent only as a labelled watch."""
     if age_h < 0.25:
-        return None
+        return False
     fdv = num(a.get("fdv_usd"))
-    liq = num(a.get("reserve_in_usd"))
     h1 = num((a.get("price_change_percentage") or {}).get("h1"))
-    if 600_000 <= fdv < 2_000_000 and 100 <= h1 < 250:
-        return "YOUNG SOLANA"
-    # Dec 10: young coin with real liquidity (GUNGUN-type: 30 min old, $135k liquidity, +69% later). Today 20 of 33 coins under 1h
-    # were down 50%+ and several had $0 liquidity, so the liquidity bar is what keeps this lane from sending junk.
-    if liq >= 100_000 and 30 <= h1 < 400 and 30_000 <= fdv < 2_000_000 and liq / max(fdv, 1) < 1.5:
-        return "YOUNG LIQUID"
-    return None
+    return 600_000 <= fdv < 2_000_000 and 100 <= h1 < 250
 
 
 def assess(a, allow_overextended=False, solana=False):
@@ -274,9 +267,9 @@ def assess(a, allow_overextended=False, solana=False):
     except (KeyError, ValueError, TypeError):
         return None, "age"
     age_h = (time.time() - created) / 3600
-    young_lane = None
+    young_lane = False
     if age_h < MIN_AGE_HOURS and solana and young_lane_ok(a, age_h):
-        young_lane = young_lane_ok(a, age_h)
+        young_lane = True
     elif age_h < MIN_AGE_HOURS or age_h > MAX_AGE_DAYS * 24:
         return None, "age"
 
@@ -356,7 +349,7 @@ def assess(a, allow_overextended=False, solana=False):
 
     lane = None
     if young_lane:
-        lane = young_lane
+        lane = "YOUNG SOLANA"
     elif (2 <= age_h < 24 and 100_000 <= fdv < 1_000_000 and liq / fdv < 0.35
           and 40 <= h1 < 250 and 30 <= buyers < 250):
         lane = "EARLY RUNNER"   # Dec 10 backtest profile A2
@@ -665,7 +658,7 @@ def one_cycle():
                     if lane:
                         watch_reason = lane + ": " + watch_reason
                         info["label"] = lane + " WATCH (" + watch_reason.split(": ", 1)[1] + ")"
-                        info["reasons"].insert(0, "Matches the early-runner profile from our 7-day study (small sample, many such coins still fail). Only a watch: blocked by '" + watch_reason.split(": ", 1)[1] + "'. Take profit early, do not hold." if lane.startswith("YOUNG") else "Matches the early-runner profile from our 7-day study (small sample, many such coins still fail). Only a watch: blocked by '" + watch_reason.split(": ", 1)[1] + "'. Fast flip only.")
+                        info["reasons"].insert(0, "Matches the early-runner profile from our 7-day study (small sample, many such coins still fail). Only a watch: blocked by '" + watch_reason.split(": ", 1)[1] + "'. Take profit early, do not hold." if lane == "YOUNG SOLANA" else "Matches the early-runner profile from our 7-day study (small sample, many such coins still fail). Only a watch: blocked by '" + watch_reason.split(": ", 1)[1] + "'. Fast flip only.")
                     else:
                         info["label"] = "HIGH RISK WATCH (" + watch_reason + ")"
                         info["reasons"].insert(0, "Only a watch, not a normal alert: blocked by the '" + watch_reason + "' rule. Fast flip only. Paper result so far is a small loss.")
