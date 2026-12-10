@@ -100,6 +100,7 @@ jobs:
               quiet) python quiet.py ;;
               movers) python movers.py ;;
               sourcetest) python sourcetest.py ;;
+              sincealert) python sincealert.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -135,6 +136,7 @@ jobs:
               quiet) python quiet.py ;;
               movers) python movers.py ;;
               sourcetest) python sourcetest.py ;;
+              sincealert) python sincealert.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
