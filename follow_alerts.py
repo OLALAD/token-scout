@@ -2,6 +2,7 @@ import sqlite3
 import time
 
 import requests
+import gtlimit
 import os
 from dotenv import load_dotenv
 
@@ -51,6 +52,8 @@ def num(x):
 def get_json(url):
     for attempt in range(3):
         try:
+            if "geckoterminal" in url:
+                gtlimit.wait()
             r = requests.get(url, headers=HEADERS, timeout=20)
             if r.status_code == 200:
                 return r.json()

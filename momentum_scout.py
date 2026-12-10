@@ -17,6 +17,7 @@ import time
 from collections import Counter
 
 import requests
+import gtlimit
 from dotenv import load_dotenv
 
 import holders
@@ -37,7 +38,7 @@ CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
 DURATIONS = ("1h", "6h")
 
 CYCLE_EVERY = 300        # seconds between cycles
-CALL_GAP = 8             # seconds between GeckoTerminal calls (free rate limit)
+CALL_GAP = 5             # seconds between GeckoTerminal calls (free rate limit)
 
 # --- which tokens are considered at all ---
 MIN_AGE_HOURS = 1
@@ -97,6 +98,8 @@ def num(x):
 def get_json(url, params=None):
     for attempt in range(3):
         try:
+            if "geckoterminal" in url:
+                gtlimit.wait()
             r = requests.get(url, headers=GT_HEADERS, params=params, timeout=20)
             if r.status_code == 200:
                 return r.json()
