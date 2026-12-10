@@ -93,6 +93,7 @@ jobs:
               profilestudy) python profilestudy.py ;;
               dupcheck) python dupcheck.py ;;
               coinsent) python coinsent.py ;;
+              dblost) python dblost.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -121,6 +122,7 @@ jobs:
               profilestudy) python profilestudy.py ;;
               dupcheck) python dupcheck.py ;;
               coinsent) python coinsent.py ;;
+              dblost) python dblost.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
