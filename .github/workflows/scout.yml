@@ -83,6 +83,14 @@ jobs:
           echo "=== wallets ==="; tail -n 5 wallets.log
           echo "=== shadow ==="; tail -n 5 shadow.log
 
+      - name: Self-check (stores run health, warns on real problems)
+        if: always()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python health_log.py
+
       - name: Daily report to Telegram (around 20:00 Lagos time)
         run: python daily_report.py || true
 

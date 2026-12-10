@@ -45,6 +45,12 @@ if ago is None or ago > 60:
                  + ". It may be stuck. Check the Actions tab on GitHub.")
 else:
     lines.append(f"Last new coin seen {ago:.0f} minutes ago. All good.")
+try:
+    r6 = db.execute("SELECT COUNT(*), AVG(stalls), SUM(tracebacks), SUM(locked), SUM(scout_died) FROM run_health WHERE ts>?", (since,)).fetchone()
+    if r6 and r6[0]:
+        lines.append(f"Health (6h): {r6[0]} runs, {r6[1]:.0f} rate-limit waits per run, {int(r6[2] or 0)} errors, {int(r6[3] or 0)} locked-database, {int(r6[4] or 0)} failed scans.")
+except Exception:
+    pass
 body = "\n".join(lines)
 
 if not TOKEN or not CHAT:

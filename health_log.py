@@ -1,0 +1,39 @@
+"""health_log.py - the scanner checks itself (Dec 10).
+Runs at the end of every cloud run. Reads that run's four job logs, stores the numbers in the database (run_health table),
+and sends ONE Telegram warning (at most once per 3 hours) if something is actually wrong. The heartbeat and the daily report
+show the totals, so you no longer have to ask for a check."""
+import os, re, sqlite3, time, requests
+db = sqlite3.connect("tokens.db", timeout=60)
+db.execute("""CREATE TABLE IF NOT EXISTS run_health (ts REAL, stalls INTEGER, tracebacks INTEGER, locked INTEGER, cycles INTEGER,
+              alerts INTEGER, gt_scout INTEGER, gt_follow INTEGER, gt_shadow INTEGER, gt_wallets INTEGER, scout_died INTEGER)""")
+db.execute("CREATE TABLE IF NOT EXISTS health_sent (ts REAL)")
+def read(fn):
+    try: return open(fn, errors="ignore").read()
+    except Exception: return ""
+logs = {k: read(k + ".log") for k in ("scout", "follow", "wallets", "shadow")}
+allt = "\n".join(logs.values())
+stalls = len(re.findall(r"rate limit", allt))
+tb = {k: len(re.findall(r"Traceback", v)) for k, v in logs.items()}
+locked = len(re.findall(r"database is locked", allt))
+cycles = len(re.findall(r"Momentum cycle done", logs["scout"]))
+alerts = sum(int(x) for x in re.findall(r"Momentum cycle done \| \d+ candidates \| (\d+) alerts", logs["scout"]))
+def gt(v):
+    n = re.findall(r"gt calls so far in this job: (\d+)", v)
+    return max(map(int, n)) if n else 0
+died = 1 if (tb["scout"] or cycles == 0) else 0
+db.execute("INSERT INTO run_health VALUES (?,?,?,?,?,?,?,?,?,?,?)", (time.time(), stalls, sum(tb.values()), locked, cycles, alerts,
+           gt(logs["scout"]), gt(logs["follow"]), gt(logs["shadow"]), gt(logs["wallets"]), died))
+db.commit()
+print(f"health: stalls {stalls}, tracebacks {tb}, locked {locked}, cycles {cycles}, gt calls scout/follow/shadow/wallets "
+      f"{gt(logs['scout'])}/{gt(logs['follow'])}/{gt(logs['shadow'])}/{gt(logs['wallets'])}")
+problems = []
+if cycles == 0: problems.append("the scanner did not finish a scan in this run")
+if tb["scout"]: problems.append("the scanner crashed with an error")
+recent = db.execute("SELECT COUNT(*), SUM(scout_died) FROM (SELECT scout_died FROM run_health ORDER BY ts DESC LIMIT 3)").fetchone()
+if recent[0] == 3 and (recent[1] or 0) >= 3: problems.append("3 runs in a row have failed")
+tok, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
+if problems and tok and chat and not db.execute("SELECT 1 FROM health_sent WHERE ts>?", (time.time() - 3 * 3600,)).fetchone():
+    r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", timeout=20, data={"chat_id": chat,
+        "text": "SCANNER HEALTH WARNING: " + "; ".join(problems) + ". The next run will try again by itself. If this repeats, send me a message."})
+    if r.status_code == 200:
+        db.execute("INSERT INTO health_sent VALUES (?)", (time.time(),)); db.commit()
