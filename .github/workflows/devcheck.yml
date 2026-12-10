@@ -89,6 +89,7 @@ jobs:
               watchlook) python watchlook.py ;;
               skipgood) python skipgood.py ;;
               blockinfo) python blockinfo.py ;;
+              runnerstudy) python runnerstudy.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -113,6 +114,7 @@ jobs:
               watchlook) python watchlook.py ;;
               skipgood) python skipgood.py ;;
               blockinfo) python blockinfo.py ;;
+              runnerstudy) python runnerstudy.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
