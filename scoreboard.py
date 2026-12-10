@@ -62,6 +62,7 @@ def watch_paper():
     except Exception:
         return "HIGH RISK WATCH: none sent yet"
     tot = n = wins = 0
+    lanes = {}
     for ch, pool, sym, reason, sent, p0 in rows_w:
         if now - sent < 3 * 3600: continue
         ps = db.execute("SELECT price_usd, liquidity FROM shadow_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, sent)).fetchall()
@@ -75,6 +76,10 @@ def watch_paper():
             price, liq = ps[-1]
             out = 0.0 if (price is None or price <= 1e-12 or (liq is not None and liq < 100)) else price / p0
         n += 1; tot += out; wins += (out >= 1.5)
+        lk = reason.split(": ", 1)[0] if reason and ": " in reason and reason.split(": ", 1)[0] in ("EARLY RUNNER", "YOUNG SOLANA") else None
+        if lk:
+            lanes.setdefault(lk, []).append(out)
     sent_total = len(rows_w)
-    return f"HIGH RISK WATCH: {sent_total} sent, {n} settled | paper avg {tot / n:.2f}x | hit target {wins}" if n else f"HIGH RISK WATCH: {sent_total} sent, none settled yet"
+    lane_txt = "".join(f" | {k.lower()}: {len(v)} settled, avg {sum(v)/len(v):.2f}x" for k, v in lanes.items())
+    return f"HIGH RISK WATCH: {sent_total} sent, {n} settled | paper avg {tot / n:.2f}x | hit target {wins}{lane_txt}" if n else f"HIGH RISK WATCH: {sent_total} sent, none settled yet"
 print(watch_paper())

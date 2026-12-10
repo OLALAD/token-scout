@@ -240,7 +240,16 @@ WATCH_PER_HOUR = 8
 GLITCH_CHANGE_24H = 200000    # above this the number is almost certainly a data glitch
 
 
-def assess(a, allow_overextended=False):
+def young_lane_ok(a, age_h):
+    """Lane B (Dec 10 backtest): Solana coin 15-60 min old at $600k-$2M mcap, up +100..250% in 1h. Sent only as a labelled watch."""
+    if age_h < 0.25:
+        return False
+    fdv = num(a.get("fdv_usd"))
+    h1 = num((a.get("price_change_percentage") or {}).get("h1"))
+    return 600_000 <= fdv < 2_000_000 and 100 <= h1 < 250
+
+
+def assess(a, allow_overextended=False, solana=False):
     """Returns (info, None) if the pool passes the filters, else (None, reason)."""
     name = a.get("name") or "?"
     parts = name.split(" / ")
@@ -255,7 +264,10 @@ def assess(a, allow_overextended=False):
     except (KeyError, ValueError, TypeError):
         return None, "age"
     age_h = (time.time() - created) / 3600
-    if age_h < MIN_AGE_HOURS or age_h > MAX_AGE_DAYS * 24:
+    young_lane = False
+    if age_h < MIN_AGE_HOURS and solana and young_lane_ok(a, age_h):
+        young_lane = True
+    elif age_h < MIN_AGE_HOURS or age_h > MAX_AGE_DAYS * 24:
         return None, "age"
 
     fdv = num(a.get("fdv_usd"))
@@ -332,9 +344,16 @@ def assess(a, allow_overextended=False):
         risk += 20
         reasons.append(f"Warning: already up {h24:.0f}% in 24h, late entry risk")
 
+    lane = None
+    if young_lane:
+        lane = "YOUNG SOLANA"
+    elif (2 <= age_h < 24 and 100_000 <= fdv < 1_000_000 and liq / fdv < 0.35
+          and 40 <= h1 < 250 and 30 <= buyers < 250):
+        lane = "EARLY RUNNER"   # Dec 10 backtest profile A2
+
     v3 = bool(re.search(r"\d+(\.\d+)?%\s*$", name))      # a fee tier in the pool name means a V3/V4 style pool
     return {
-        "v3": v3, "symbol": symbol, "age_h": age_h, "fdv": fdv, "liq": liq,
+        "v3": v3, "lane": lane, "symbol": symbol, "age_h": age_h, "fdv": fdv, "liq": liq,
         "buys": buys, "sells": sells, "buyers": buyers, "vol1": vol1,
         "h1": h1, "h6": h6, "h24": h24, "overextended": overextended,
         "price": num(a.get("base_token_price_usd")),
@@ -418,7 +437,7 @@ def one_cycle():
         passed = 0
         for pool, (p, a) in pools.items():
             db.commit()  # never hold the database lock during slow web calls
-            info, reason = assess(a, network in EVM_WATCH_ONLY)
+            info, reason = assess(a, network in EVM_WATCH_ONLY, network == "solana")
             if reason:
                 rejected[reason] += 1
                 log_near_miss(db, network, pool, a, reason, now)
@@ -463,9 +482,10 @@ def one_cycle():
                 "SELECT MAX(sent_at) FROM momentum_alerts WHERE chain = ? AND pool = ?",
                 (network, pool)).fetchone()[0]
             recently = last is not None and now - last < REALERT_AFTER
-            if info["score"] >= MIN_SCORE and info["risk"] > WATCH_MAX_RISK and not recently:
+            min_score = 50 if info.get("lane") else MIN_SCORE   # early-runner lanes get a slightly lower score bar
+            if info["score"] >= min_score and info["risk"] > WATCH_MAX_RISK and not recently:
                 shadow_log(db, network, pool, info, "risk above limit", now)
-            if info["score"] >= MIN_SCORE and info["risk"] <= WATCH_MAX_RISK and not recently:
+            if info["score"] >= min_score and info["risk"] <= WATCH_MAX_RISK and not recently:
                 if info["risk"] > MAX_RISK:
                     watch_reason = (watch_reason + " + " if watch_reason else "") + "risk above limit"
                     print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": risk " + str(info["risk"]) + " is above the normal limit)")
@@ -631,8 +651,14 @@ def one_cycle():
                         shadow_log(db, network, pool, info, watch_reason, now)
                         print("(watch not sent for " + info["symbol"] + ": already sent, hourly limit, or risk too high)")
                         continue
-                    info["label"] = "HIGH RISK WATCH (" + watch_reason + ")"
-                    info["reasons"].insert(0, "Only a watch, not a normal alert: blocked by the '" + watch_reason + "' rule. Fast flip only. Paper result so far is a small loss.")
+                    lane = info.get("lane")
+                    if lane:
+                        watch_reason = lane + ": " + watch_reason
+                        info["label"] = lane + " WATCH (" + watch_reason.split(": ", 1)[1] + ")"
+                        info["reasons"].insert(0, "Matches the early-runner profile from our 7-day study (small sample, many such coins still fail). Only a watch: blocked by '" + watch_reason.split(": ", 1)[1] + "'. Take profit early, do not hold." if lane == "YOUNG SOLANA" else "Matches the early-runner profile from our 7-day study (small sample, many such coins still fail). Only a watch: blocked by '" + watch_reason.split(": ", 1)[1] + "'. Fast flip only.")
+                    else:
+                        info["label"] = "HIGH RISK WATCH (" + watch_reason + ")"
+                        info["reasons"].insert(0, "Only a watch, not a normal alert: blocked by the '" + watch_reason + "' rule. Fast flip only. Paper result so far is a small loss.")
                     t_send = time.time()
                     sent = send_telegram(build_alert(network, pool, token, info))
                     log_lag(db, "watch", network, pool, info["symbol"], now, t_send, time.time(), sent is not False)
@@ -643,6 +669,8 @@ def one_cycle():
                         print("*** HIGH RISK WATCH: " + info["symbol"] + " on " + network + " (" + watch_reason + ")")
                         db.commit()
                     continue
+                if info.get("lane"):
+                    info["reasons"].insert(0, "Also matches the early-runner profile (" + info["lane"] + ") from our 7-day study. Small sample, many such coins still fail.")
                 text = build_alert(network, pool, token, info)
                 t_send = time.time()
                 sent = send_telegram(text)
