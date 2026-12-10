@@ -99,6 +99,7 @@ jobs:
               lanemiss) python lanemiss.py ;;
               quiet) python quiet.py ;;
               movers) python movers.py ;;
+              sourcetest) python sourcetest.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -133,6 +134,7 @@ jobs:
               lanemiss) python lanemiss.py ;;
               quiet) python quiet.py ;;
               movers) python movers.py ;;
+              sourcetest) python sourcetest.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
