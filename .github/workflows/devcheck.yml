@@ -88,6 +88,7 @@ jobs:
               lagreport) python lagreport.py ;;
               watchlook) python watchlook.py ;;
               skipgood) python skipgood.py ;;
+              blockinfo) python blockinfo.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -111,6 +112,7 @@ jobs:
               lagreport) python lagreport.py ;;
               watchlook) python watchlook.py ;;
               skipgood) python skipgood.py ;;
+              blockinfo) python blockinfo.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
