@@ -131,20 +131,21 @@ def check_exits(now):
                     f"Liquidity: ${liq_now:,.0f} (highest seen ${liq_peak:,.0f})\n"
                     f"DexScreener: https://dexscreener.com/{DEX_SLUG.get(chain, chain)}/{pool}\n\n"
                     "This is a warning, not advice. Prices can fall further or recover.")
-            if send_telegram(text):
-                db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
-                           (chain, pool, kind, now))
-                if kind in ("drop25", "drop50"):
-                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
-                               (chain, pool, "trail15", now))
-                if kind == "drop50":
-                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
-                               (chain, pool, "drop25", now))
-                if kind == "liq30":
-                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)",
-                               (chain, pool, "liq15", now))
+            # Claim first, then send (Dec 10): if the database was locked after sending, the same warning used to go out again every round.
+            claim = [kind] + (["trail15"] if kind in ("drop25", "drop50") else []) + (["drop25"] if kind == "drop50" else []) + (["liq15"] if kind == "liq30" else [])
+            try:
+                for k in claim:
+                    db.execute("INSERT OR IGNORE INTO exit_warnings VALUES (?,?,?,?)", (chain, pool, k, now))
                 db.commit()
+            except sqlite3.OperationalError:
+                print("  exit warning skipped this round (database busy):", symbol)
+                continue
+            if send_telegram(text):
                 print(f"  exit warning sent: {symbol} ({kind})")
+            else:
+                for k in claim:
+                    db.execute("DELETE FROM exit_warnings WHERE chain=? AND pool=? AND kind=?", (chain, pool, k))
+                db.commit()
 
 
 PROFIT_LEVELS = [(200, "up200"), (100, "up100"), (60, "up60"), (30, "up30"), (20, "up20")]
@@ -183,12 +184,20 @@ def check_profits(now):
                 f"DexScreener: https://dexscreener.com/{DEX_SLUG.get(chain, chain)}/{pool}\n\n"
                 "Many alerted coins faded after a spike. Decide your own exit plan. "
                 "This is information, not advice.")
-        if send_telegram(text):
+        try:
             for lvl, kind in reached:
                 db.execute("INSERT OR IGNORE INTO profit_alerts VALUES (?,?,?,?)",
                            (chain, pool, kind, now))
             db.commit()
+        except sqlite3.OperationalError:
+            print("  profit milestone skipped this round (database busy):", symbol)
+            continue
+        if send_telegram(text):
             print(f"  profit milestone sent: {symbol} ({top_kind})")
+        else:
+            for lvl, kind in reached:
+                db.execute("DELETE FROM profit_alerts WHERE chain=? AND pool=? AND kind=?", (chain, pool, kind))
+            db.commit()
 
 
 def update_peaks(now, limit=3):
