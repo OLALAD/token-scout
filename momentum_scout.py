@@ -407,6 +407,7 @@ def log_lag(db, kind, network, pool, symbol, scan_start, t_send, t_done, ok):
 
 
 def one_cycle():
+    cycle_t0 = time.time()
     now = time.time()
     candidates = []
     alerts = 0
@@ -497,6 +498,7 @@ def one_cycle():
                     info['risk'] = min(100, info['risk'] + 15)
                     info['reasons'].append(f'Warning: {dup} larger token(s) on this chain use the same name')
                     if info['risk'] > MAX_RISK:
+                        shadow_log(db, network, pool, info, "same name as larger token", now)
                         print('(skipped ' + info['symbol'] + ': same name as ' + str(dup) + ' larger token(s))')
                         continue
                 from washcheck import wash_check
@@ -685,6 +687,7 @@ def one_cycle():
                         "INSERT INTO momentum_alerts VALUES (?,?,?,?,?,?,?,?,?)",
                         (network, pool, info["symbol"], token, now, info["score"],
                          info["risk"], info["price"], info["fdv"]))
+                    db.commit()   # record the alert right away: if the run is stopped after sending, it must not be sent again
                     alerts += 1
                     print(f"*** ALERT: {info['symbol']} on {network} "
                           f"score {info['score']} risk {info['risk']}")
@@ -694,7 +697,7 @@ def one_cycle():
               f"rejected: {dict(rejected)}")
 
     candidates.sort(key=lambda c: c[0], reverse=True)
-    print(f"\n--- Momentum cycle done | {len(candidates)} candidates | {alerts} alerts ---")
+    print(f"\n--- Momentum cycle done | {len(candidates)} candidates | {alerts} alerts | {time.time() - cycle_t0:.0f}s ---")
     for score, risk, network, i in candidates[:5]:
         print(f"   {i['symbol']} [{network}] | score {score} risk {risk} | "
               f"mcap ${i['fdv']:,.0f} | liq ${i['liq']:,.0f} | "
