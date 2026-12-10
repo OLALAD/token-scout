@@ -60,7 +60,7 @@ def get_json(url):
                 return r.json()
             if r.status_code == 429:
                 print("rate limit, waiting 30s...")
-                time.sleep(30)
+                gtlimit.penalize(30)
         except Exception as e:
             print("Request failed:", type(e).__name__)
         time.sleep(2 ** attempt)
