@@ -377,6 +377,7 @@ def log_lag(db, kind, network, pool, symbol, scan_start, t_send, t_done, ok):
     try:
         db.execute("CREATE TABLE IF NOT EXISTS alert_lag (kind TEXT, chain TEXT, pool TEXT, symbol TEXT, scan_start REAL, send_start REAL, send_done REAL, ok INTEGER)")
         db.execute("INSERT INTO alert_lag VALUES (?,?,?,?,?,?,?,?)", (kind, network, pool, symbol, scan_start, t_send, t_done, 1 if ok else 0))
+        db.commit()   # release the write lock before any slow web call
     except Exception as e:
         print("lag log failed:", type(e).__name__)
 
@@ -632,6 +633,7 @@ def one_cycle():
                                    (network, pool, info["symbol"], watch_reason, now, info["price"], info["fdv"]))
                         shadow_log(db, network, pool, info, "watch " + watch_reason, now)
                         print("*** HIGH RISK WATCH: " + info["symbol"] + " on " + network + " (" + watch_reason + ")")
+                        db.commit()
                     continue
                 text = build_alert(network, pool, token, info)
                 t_send = time.time()

@@ -216,6 +216,7 @@ def update_peaks(now, limit=3):
         old = db.execute("SELECT high FROM alert_peaks WHERE chain=? AND pool=?", (chain, pool)).fetchone()
         best = max(highs + ([old[0]] if old and old[0] else []))
         db.execute("INSERT OR REPLACE INTO alert_peaks VALUES (?,?,?,?)", (chain, pool, best, now))
+        db.commit()   # do not hold the write lock while waiting for the next chart request
     db.commit()
 
 
