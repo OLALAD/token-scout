@@ -91,6 +91,7 @@ jobs:
               blockinfo) python blockinfo.py ;;
               runnerstudy) python runnerstudy.py ;;
               profilestudy) python profilestudy.py ;;
+              dupcheck) python dupcheck.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -117,6 +118,7 @@ jobs:
               blockinfo) python blockinfo.py ;;
               runnerstudy) python runnerstudy.py ;;
               profilestudy) python profilestudy.py ;;
+              dupcheck) python dupcheck.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
