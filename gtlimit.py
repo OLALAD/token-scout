@@ -20,7 +20,7 @@ def _save(f, last, until):
 def wait():
     global _N
     _N += 1
-    if _N % 20 == 0:
+    if _N % 5 == 0:
         print(f"[gt calls so far in this job: {_N}]", flush=True)
     try:
         with open(PATH, "a+") as f:
