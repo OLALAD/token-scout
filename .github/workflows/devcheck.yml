@@ -94,6 +94,7 @@ jobs:
               dupcheck) python dupcheck.py ;;
               coinsent) python coinsent.py ;;
               dblost) python dblost.py ;;
+              dbsize) python dbsize.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -123,6 +124,7 @@ jobs:
               dupcheck) python dupcheck.py ;;
               coinsent) python coinsent.py ;;
               dblost) python dblost.py ;;
+              dbsize) python dbsize.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
