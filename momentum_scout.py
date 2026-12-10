@@ -234,7 +234,9 @@ def security_check(network, token):
 
 
 # ---------------------------------------------------------------- scoring
-EVM_WATCH_ONLY = {"eth", "bsc", "base"}   # on these chains the overextended cap (24h above +1000%) sends a HIGH RISK WATCH instead of blocking
+EVM_WATCH_ONLY = {"eth", "bsc", "base", "solana"}   # on these chains the overextended cap (24h above +1000%) sends a HIGH RISK WATCH instead of blocking (all chains since Dec 10)
+WATCH_MAX_RISK = 85       # risk 61-85 is sent as a HIGH RISK WATCH instead of being blocked (since Dec 10); above 85 stays blocked
+WATCH_PER_HOUR = 8
 GLITCH_CHANGE_24H = 200000    # above this the number is almost certainly a data glitch
 
 
@@ -461,9 +463,12 @@ def one_cycle():
                 "SELECT MAX(sent_at) FROM momentum_alerts WHERE chain = ? AND pool = ?",
                 (network, pool)).fetchone()[0]
             recently = last is not None and now - last < REALERT_AFTER
-            if info["score"] >= MIN_SCORE and info["risk"] > MAX_RISK and not recently:
+            if info["score"] >= MIN_SCORE and info["risk"] > WATCH_MAX_RISK and not recently:
                 shadow_log(db, network, pool, info, "risk above limit", now)
-            if info["score"] >= MIN_SCORE and info["risk"] <= MAX_RISK and not recently:
+            if info["score"] >= MIN_SCORE and info["risk"] <= WATCH_MAX_RISK and not recently:
+                if info["risk"] > MAX_RISK:
+                    watch_reason = (watch_reason + " + " if watch_reason else "") + "risk above limit"
+                    print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": risk " + str(info["risk"]) + " is above the normal limit)")
                 dup = larger_same_symbol(network, info['symbol'], token, info['liq'])
                 if dup >= 1:
                     info['risk'] = min(100, info['risk'] + 15)
@@ -554,12 +559,15 @@ def one_cycle():
                 if bad:
                     info["risk"] += 10
                     info["reasons"].append("Warning: a wallet that was busy in 2+ of our faded alerts is trading this coin (+10 risk)")
-                    if len(bad) >= 5 or info["risk"] >= MAX_RISK:
+                    if len(bad) >= 5:
                         db.execute("INSERT OR REPLACE INTO repeat_block VALUES (?,?,?)", (network, pool, now))
                         db.commit()
                         shadow_log(db, network, pool, info, "repeat wallets", now)
-                        print("(skipped " + info["symbol"] + " on " + network + ": repeat wallet adds risk)")
+                        print("(skipped " + info["symbol"] + " on " + network + ": 5 or more repeat wallets)")
                         continue
+                    if info["risk"] >= MAX_RISK:
+                        watch_reason = (watch_reason + " + " if watch_reason else "") + "repeat wallets"
+                        print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": repeat wallets, " + str(len(bad)) + " found)")
                 if network != "solana":
                     try:
                         from honeypotapi import honeypot_check
@@ -619,7 +627,7 @@ def one_cycle():
                     db.execute("CREATE TABLE IF NOT EXISTS watch_alerts (chain TEXT, pool TEXT, symbol TEXT, reason TEXT, sent_at REAL, price_usd REAL, fdv REAL, PRIMARY KEY (chain, pool))")
                     seen_before = db.execute("SELECT 1 FROM watch_alerts WHERE chain=? AND pool=?", (network, pool)).fetchone()
                     last_hour = db.execute("SELECT COUNT(*) FROM watch_alerts WHERE sent_at>?", (now - 3600,)).fetchone()[0]
-                    if seen_before or last_hour >= 6 or info["risk"] > 85:
+                    if seen_before or last_hour >= WATCH_PER_HOUR or info["risk"] > WATCH_MAX_RISK:
                         shadow_log(db, network, pool, info, watch_reason, now)
                         print("(watch not sent for " + info["symbol"] + ": already sent, hourly limit, or risk too high)")
                         continue
