@@ -254,7 +254,14 @@ def young_lane_ok(a, age_h):
         return "YOUNG SOLANA"
     # Dec 10: young coin with real liquidity (GUNGUN-type: 30 min old, $135k liquidity, +69% later). Today 20 of 33 coins under 1h
     # were down 50%+ and several had $0 liquidity, so the liquidity bar is what keeps this lane from sending junk.
-    if liq >= 100_000 and 30 <= h1 < 400 and 30_000 <= fdv < 2_000_000 and liq / max(fdv, 1) < 1.5:
+    # Strengthened Dec 11: liquidity must be real AND below market cap (the liquidity-above-mcap pattern is mostly rugs),
+    # strong crowd (buyers, trades, buy share) and volume that is not out of proportion to liquidity (wash-trading sign).
+    t = (a.get("transactions") or {}).get("h1") or {}
+    buys, sells, buyers = num(t.get("buys")), num(t.get("sells")), num(t.get("buyers"))
+    trades = buys + sells
+    vol1 = num((a.get("volume_usd") or {}).get("h1"))
+    if (liq >= 100_000 and 0.25 <= liq / max(fdv, 1) < 1.0 and 30 <= h1 < 300 and 30_000 <= fdv < 2_000_000
+            and buyers >= 80 and trades >= 150 and buys >= 0.55 * trades and vol1 <= 5 * liq):
         return "YOUNG LIQUID"
     return None
 
