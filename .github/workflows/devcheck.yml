@@ -103,6 +103,7 @@ jobs:
               sincealert) python sincealert.py ;;
               funnel) python funnel.py ;;
               blockliq) python blockliq.py ;;
+              chainvalue) python chainvalue.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
               whyeth) python whyeth.py ;;
@@ -141,6 +142,7 @@ jobs:
               sincealert) python sincealert.py ;;
               funnel) python funnel.py ;;
               blockliq) python blockliq.py ;;
+              chainvalue) python chainvalue.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
               feat) python featcheck.py ;;
