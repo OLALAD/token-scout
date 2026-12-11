@@ -51,7 +51,8 @@ def backoff(resp, attempt):
         ra = h.get("Retry-After") or h.get("x-ratelimit-reset") or ""
         print(f"(429 headers: retry-after={h.get('Retry-After')}, reset={h.get('x-ratelimit-reset')}, remaining={h.get('x-ratelimit-remaining')})", flush=True)
         if str(ra).replace(".", "", 1).isdigit():
-            return min(30, max(3, float(ra)))
+            # the server often says 0 and then rejects the very next call, so wait longer on each further attempt (4s, 8s, 12s...)
+            return min(30, max(float(ra), 4 * (attempt + 1)))
     except Exception:
         pass
     return min(30, 8 * (attempt + 1))

@@ -96,7 +96,8 @@ def num(x):
 
 
 def get_json(url, params=None):
-    for attempt in range(3):
+    # Dec 11: the trending lists are what every scan depends on, so they get more retries (a chain with no list = a chain not scanned)
+    for attempt in range(6 if "trending_pools" in url else 3):
         try:
             if "geckoterminal" in url:
                 gtlimit.wait()
@@ -104,7 +105,7 @@ def get_json(url, params=None):
             if r.status_code == 200:
                 return r.json()
             if r.status_code == 429:
-                print("GeckoTerminal rate limit reached, waiting 30s...")
+                print("GeckoTerminal rate limit reached, backing off...")
                 gtlimit.penalize(gtlimit.backoff(r, attempt))
             else:
                 print("GeckoTerminal status:", r.status_code)
