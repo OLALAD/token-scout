@@ -498,9 +498,9 @@ def one_cycle():
                     info['risk'] = min(100, info['risk'] + 15)
                     info['reasons'].append(f'Warning: {dup} larger token(s) on this chain use the same name')
                     if info['risk'] > MAX_RISK:
-                        shadow_log(db, network, pool, info, "same name as larger token", now)
-                        print('(skipped ' + info['symbol'] + ': same name as ' + str(dup) + ' larger token(s))')
-                        continue
+                        # Watch-only since Dec 11: a rough name-match heuristic (MOONCAT, AU79, NOVA...) was silently blocking 5 coins a day with scores 86-95.
+                        watch_reason = (watch_reason + " + " if watch_reason else "") + "same name as larger token"
+                        print('(high-risk watch candidate ' + info['symbol'] + ': same name as ' + str(dup) + ' larger token(s))')
                 from washcheck import wash_check
                 time.sleep(CALL_GAP)
                 bad, wnote = wash_check(network, pool)
