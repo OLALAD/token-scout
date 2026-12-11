@@ -8,9 +8,11 @@ import time
 
 import requests
 
+import gtlimit
+
 GT = "https://api.geckoterminal.com/api/v2"
 HEADERS = {"Accept": "application/json;version=20230302"}
-CALL_GAP = 8
+CALL_GAP = 0.5   # spacing is now handled by the shared limiter
 MIN_TRADES = 3            # a wallet with this many trades in the last 300 counts as 'busy'
 BIG_SELL_USD = 150        # or one sell this large
 MIN_FADED_POOLS = 2       # a wallet must be busy in this many faded alerted coins
@@ -26,6 +28,7 @@ def ensure(db):
 def fetch_trades(chain, pool):
     for attempt in range(3):
         try:
+            gtlimit.wait()
             r = requests.get(f"{GT}/networks/{chain}/pools/{pool}/trades", headers=HEADERS, timeout=20)
             if r.status_code == 200:
                 out = []
@@ -40,10 +43,10 @@ def fetch_trades(chain, pool):
                         out.append((a.get("kind"), w, usd))
                 return out
             if r.status_code == 429:
-                time.sleep(30)
+                gtlimit.penalize(gtlimit.backoff(r, attempt))
         except Exception as e:
             print("ring trades failed:", type(e).__name__)
-        time.sleep(2 ** attempt)
+        time.sleep(1)
     return None
 
 

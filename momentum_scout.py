@@ -37,8 +37,8 @@ CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
                "eth": "Ethereum"}
 DURATIONS = ("1h", "6h")
 
-CYCLE_EVERY = 300        # seconds between cycles
-CALL_GAP = 5             # seconds between GeckoTerminal calls (free rate limit)
+CYCLE_EVERY = 45         # seconds between cycles (was 300: with faster scans a run now fits about two)
+CALL_GAP = 1             # extra pause (GeckoTerminal spacing across all jobs is done by gtlimit)
 
 # --- which tokens are considered at all ---
 MIN_AGE_HOURS = 1
@@ -504,6 +504,8 @@ def one_cycle():
                 from washcheck import wash_check
                 time.sleep(CALL_GAP)
                 bad, wnote = wash_check(network, pool)
+                if not bad and wnote == "unavailable":
+                    info["reasons"].append("Warning: the bot-buying check could not run (trade data unavailable)")
                 if bad:
                     shadow_log(db, network, pool, info, "bot-like buying", now)
                     print("(skipped " + info["symbol"] + ": bot-like buying, " + wnote + ")")
