@@ -266,7 +266,7 @@ def young_lane_ok(a, age_h):
     return None
 
 
-def assess(a, allow_overextended=False, solana=False):
+def assess(a, allow_overextended=False, network=""):
     """Returns (info, None) if the pool passes the filters, else (None, reason)."""
     name = a.get("name") or "?"
     parts = name.split(" / ")
@@ -282,8 +282,10 @@ def assess(a, allow_overextended=False, solana=False):
         return None, "age"
     age_h = (time.time() - created) / 3600
     young_lane = None
-    if age_h < MIN_AGE_HOURS and solana and young_lane_ok(a, age_h):
+    if age_h < MIN_AGE_HOURS and network and young_lane_ok(a, age_h):
         young_lane = young_lane_ok(a, age_h)
+        if young_lane == "YOUNG SOLANA" and network != "solana":
+            young_lane = "YOUNG " + {"eth": "ETH", "bsc": "BSC", "base": "BASE"}.get(network, network.upper())   # Dec 11: lanes extended to the other chains
     elif age_h < MIN_AGE_HOURS or age_h > MAX_AGE_DAYS * 24:
         return None, "age"
 
@@ -455,7 +457,7 @@ def one_cycle():
         passed = 0
         for pool, (p, a) in pools.items():
             db.commit()  # never hold the database lock during slow web calls
-            info, reason = assess(a, network in EVM_WATCH_ONLY, network == "solana")
+            info, reason = assess(a, network in EVM_WATCH_ONLY, network)
             if reason:
                 rejected[reason] += 1
                 log_near_miss(db, network, pool, a, reason, now)
