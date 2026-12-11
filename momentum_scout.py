@@ -105,7 +105,7 @@ def get_json(url, params=None):
                 return r.json()
             if r.status_code == 429:
                 print("GeckoTerminal rate limit reached, waiting 30s...")
-                gtlimit.penalize(30)
+                gtlimit.penalize(gtlimit.backoff(r, attempt))
             else:
                 print("GeckoTerminal status:", r.status_code)
         except Exception as e:

@@ -21,7 +21,9 @@ def gt(v):
     n = re.findall(r"gt calls so far in this job: (\d+)", v)
     return max(map(int, n)) if n else 0
 secs = [int(x) for x in re.findall(r"alerts \| (\d+)s ---", logs["scout"])]
-slow = bool(secs and max(secs) >= 430)   # the scanner is stopped at 480s; a scan this long risks cutting off the last chain
+chains_done = len(set(re.findall(r"\[(solana|base|bsc|eth)\] \d+ trending pools", logs["scout"])))
+# the scanner is stopped at 480s. Warn if a scan was really cut off (fewer than 4 chains finished) or came within 25s of the limit.
+slow = bool(secs and ((max(secs) >= 430 and chains_done < 4) or max(secs) >= 455))
 died = 1 if (tb["scout"] or cycles == 0) else 0
 db.execute("INSERT INTO run_health VALUES (?,?,?,?,?,?,?,?,?,?,?)", (time.time(), stalls, sum(tb.values()), locked, cycles, alerts,
            gt(logs["scout"]), gt(logs["follow"]), gt(logs["shadow"]), gt(logs["wallets"]), died))
@@ -32,7 +34,7 @@ print(f"health: stalls {stalls}, tracebacks {tb}, locked {locked}, cycles {cycle
 problems = []
 if cycles == 0: problems.append("the scanner did not finish a scan in this run")
 if tb["scout"]: problems.append("the scanner crashed with an error")
-if slow: problems.append(f"a scan took {max(secs)} seconds, close to the 480 second limit, so the last chain may be cut off")
+if slow: problems.append(f"a scan took {max(secs)} seconds (limit 480) and only {chains_done} of 4 chains finished" if chains_done < 4 else f"a scan took {max(secs)} seconds, within 25 seconds of the 480 second limit (all 4 chains still finished)")
 recent = db.execute("SELECT COUNT(*), SUM(scout_died) FROM (SELECT scout_died FROM run_health ORDER BY ts DESC LIMIT 3)").fetchone()
 if recent[0] == 3 and (recent[1] or 0) >= 3: problems.append("3 runs in a row have failed")
 tok, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")

@@ -41,3 +41,17 @@ def penalize(seconds=30):
             _save(f, last, max(until, time.time() + seconds))
     except Exception:
         time.sleep(seconds)
+
+
+def backoff(resp, attempt):
+    """How long to pause after a 429. Uses the server's Retry-After when it sends one, otherwise 8s, 16s, 24s (never more than 30s).
+    The old fixed 30s pause cost up to a third of each scan."""
+    try:
+        h = resp.headers
+        ra = h.get("Retry-After") or h.get("x-ratelimit-reset") or ""
+        print(f"(429 headers: retry-after={h.get('Retry-After')}, reset={h.get('x-ratelimit-reset')}, remaining={h.get('x-ratelimit-remaining')})", flush=True)
+        if str(ra).replace(".", "", 1).isdigit():
+            return min(30, max(3, float(ra)))
+    except Exception:
+        pass
+    return min(30, 8 * (attempt + 1))
