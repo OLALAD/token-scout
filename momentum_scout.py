@@ -32,6 +32,7 @@ BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
 NETWORKS = {"solana": None, "base": 8453, "bsc": 56, "eth": 1}   # name -> chain id
+SCAN_NETWORKS = ["solana", "bsc", "eth"]   # Base dropped Dec 11: 54 coins seen, 1 passed, 0 alerts and 0 watch in all records (it stays in NETWORKS so old Base records keep working)
 DEX_SLUG = {"solana": "solana", "base": "base", "bsc": "bsc", "eth": "ethereum"}
 CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
                "eth": "Ethereum"}
@@ -429,7 +430,7 @@ def one_cycle():
     candidates = []
     alerts = 0
 
-    for network in NETWORKS:
+    for network in SCAN_NETWORKS:
         pools = {}
         for dur in DURATIONS:
             data = get_json(f"{GT}/networks/{network}/trending_pools",

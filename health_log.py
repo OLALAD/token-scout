@@ -25,7 +25,7 @@ pool_counts = re.findall(r"\[(solana|base|bsc|eth)\] (\d+) trending pools", logs
 chains_done = len({c for c, n in pool_counts})
 empty = sorted({c for c, n in pool_counts if int(n) == 0})   # a chain that came back with no pools (data call failed after retries)
 # the scanner is stopped at 480s. Warn if a scan was really cut off (fewer than 4 chains finished) or came within 25s of the limit.
-slow = bool(secs and ((max(secs) >= 430 and chains_done < 4) or max(secs) >= 455))
+slow = bool(secs and ((max(secs) >= 430 and chains_done < 3) or max(secs) >= 455))
 failopen = len(re.findall(r"(ring check failed|ring trades failed|rugcheck failed|lp guard failed|honeypot check failed|bot-buying check could not run)", logs["scout"]))
 died = 1 if (tb["scout"] or cycles == 0) else 0
 db.execute("INSERT INTO run_health VALUES (?,?,?,?,?,?,?,?,?,?,?)", (time.time(), stalls, sum(tb.values()), locked, cycles, alerts,
@@ -40,7 +40,7 @@ if cycles == 0: problems.append("the scanner did not finish a scan in this run")
 if tb["scout"]: problems.append("the scanner crashed with an error")
 if empty: problems.append("no trending coins came back for " + ", ".join(empty) + " (GeckoTerminal not answering), so that chain was not scanned in at least one scan")
 if failopen >= 8: problems.append(f"{failopen} safety checks could not run this round (data services not answering), so some coins passed without those checks")
-if slow: problems.append(f"a scan took {max(secs)} seconds (limit 480) and only {chains_done} of 4 chains finished" if chains_done < 4 else f"a scan took {max(secs)} seconds, within 25 seconds of the 480 second limit (all 4 chains still finished)")
+if slow: problems.append(f"a scan took {max(secs)} seconds (limit 480) and only {chains_done} of 3 chains finished" if chains_done < 3 else f"a scan took {max(secs)} seconds, within 25 seconds of the 480 second limit (all 3 chains still finished)")
 recent = db.execute("SELECT COUNT(*), SUM(scout_died) FROM (SELECT scout_died FROM run_health ORDER BY ts DESC LIMIT 3)").fetchone()
 if recent[0] == 3 and (recent[1] or 0) >= 3: problems.append("3 runs in a row have failed")
 tok, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
