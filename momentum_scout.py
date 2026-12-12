@@ -209,9 +209,24 @@ def evm_security_check(network, token):
     holder_count = int(num(info.get("holder_count")))
     honeypot = "yes" if info.get("is_honeypot") == "1" else "no"
     verified = "verified" if info.get("is_open_source") == "1" else "NOT verified"
+    # Dec 12: onchain line (display + log only, never blocks): share of supply held by the top wallets (pools/locks excluded),
+    # and what the creator and owner wallets still hold (GoPlus returns these in the same call, no extra cost).
+    onchain = ""
+    try:
+        hl = [h for h in (info.get("holders") or []) if str(h.get("is_contract")) != "1" and str(h.get("is_locked")) != "1"]
+        top10 = sum(num(h.get("percent")) for h in hl[:10]) * 100
+        top1 = (num(hl[0].get("percent")) * 100) if hl else 0
+        cr = num(info.get("creator_percent")) * 100
+        ow = num(info.get("owner_percent")) * 100
+        onchain = f", top 10 wallets {top10:.0f}% (biggest {top1:.0f}%), creator holds {cr:.1f}%, owner holds {ow:.1f}%"
+        db.execute("CREATE TABLE IF NOT EXISTS onchain_log (chain TEXT, token TEXT, ts REAL, top10 REAL, top1 REAL, creator REAL, owner REAL)")
+        db.execute("INSERT INTO onchain_log VALUES (?,?,?,?,?,?,?)", (network, token.lower(), time.time(), top10, top1, cr, ow))
+        db.commit()
+    except Exception as e:
+        print("onchain line failed:", type(e).__name__)
     summary = (f"Security: honeypot {honeypot}, buy tax {buy_tax * 100:.0f}%, "
                f"sell tax {sell_tax * 100:.0f}%, contract {verified}, "
-               f"holders {holder_count}")
+               f"holders {holder_count}" + onchain)
 
     if info.get("is_honeypot") == "1":
         return False, "honeypot", summary
