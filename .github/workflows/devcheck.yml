@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              ethcheck) python ethcheck.py ;;
               blockperf) python blockperf.py ;;
               scanned) python scanned.py ;;
               scannednow) python scannednow.py ;;
@@ -146,6 +147,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              ethcheck) python ethcheck.py ;;
               blockperf) python blockperf.py ;;
               latest) python latest.py ;;
               lp) python lpcheck.py ;;
