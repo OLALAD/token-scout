@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              clavi) python clavi.py ;;
               newalerts) python newalerts.py ;;
               earlybuyers) python earlybuyers.py ;;
               walletreport) python wallets.py report ;;
@@ -151,6 +152,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              clavi) python clavi.py ;;
               newalerts) python newalerts.py ;;
               earlybuyers) python earlybuyers.py ;;
               walletreport) python wallets.py report ;;
