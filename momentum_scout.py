@@ -675,6 +675,13 @@ def one_cycle():
                     except Exception as e:
                         rugged_before, note = False, ""
                         print("rugcheck failed:", type(e).__name__)
+                    if not rugged_before:
+                        # Dec 12 (CLAVICULAR): blocked 08:28-09:13 as "creator rugged before", then alerted 17:48 when RugCheck did not answer, and rugged. Remember the block for 24h.
+                        try:
+                            if db.execute("SELECT 1 FROM shadow WHERE chain=? AND pool=? AND reason='creator rugged before' AND first_seen>?", (network, pool, now - 86400)).fetchone():
+                                rugged_before, note = True, "creator flagged earlier today (remembered 24h)"
+                        except Exception as e:
+                            print("rug memory failed:", type(e).__name__)
                     if rugged_before:
                         shadow_log(db, network, pool, info, "creator rugged before", now)
                         print("(skipped " + info["symbol"] + " on " + network + ": " + note + ")")
