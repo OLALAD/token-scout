@@ -232,6 +232,69 @@ def update_peaks(now, limit=3):
     db.commit()
 
 
+TRACKED_FILE = "tracked.txt"      # lines: chain pool SYMBOL token   (add a coin = add a line)
+TRACK_COOLDOWN = 3600
+
+
+def check_tracked(now):
+    """Dec 13: watched-by-hand coins (tracked.txt). Saves a snapshot every round and sends ONE Telegram message per trigger per hour
+    when the coin wakes up (buyers/volume/price) or when its liquidity falls. Display + notify only: no rules, no trading."""
+    db.execute("CREATE TABLE IF NOT EXISTS tracked_log (chain TEXT, pool TEXT, ts REAL, price REAL, mcap REAL, liq REAL, buys1h INTEGER, sells1h INTEGER, vol1h REAL, vol24h REAL, h1 REAL, h6 REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS tracked_msgs (chain TEXT, pool TEXT, kind TEXT, ts REAL)")
+    try:
+        lines = [l.split() for l in open(TRACKED_FILE) if l.strip() and not l.startswith("#")]
+    except FileNotFoundError:
+        return
+    for parts in lines:
+        if len(parts) < 3:
+            continue
+        chain, pool, sym = parts[0], parts[1], parts[2]
+        token = parts[3] if len(parts) > 3 else ""
+        try:
+            d = requests.get(f"https://api.dexscreener.com/latest/dex/pairs/{DEX_SLUG.get(chain, chain)}/{pool}", timeout=20).json()
+            p = (d.get("pairs") or [None])[0]
+        except Exception as e:
+            print("tracked fetch failed:", sym, type(e).__name__)
+            continue
+        if not p or not p.get("priceUsd"):
+            continue
+        tx = (p.get("txns") or {}).get("h1") or {}
+        pc = p.get("priceChange") or {}
+        vol = p.get("volume") or {}
+        row = (chain, pool, now, num(p.get("priceUsd")), num(p.get("fdv")), num((p.get("liquidity") or {}).get("usd")),
+               int(num(tx.get("buys"))), int(num(tx.get("sells"))), num(vol.get("h1")), num(vol.get("h24")), num(pc.get("h1")), num(pc.get("h6")))
+        db.execute("INSERT INTO tracked_log VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", row)
+        db.execute("DELETE FROM tracked_log WHERE ts<?", (now - 14 * 86400,))
+        db.commit()
+        first = db.execute("SELECT price FROM tracked_log WHERE chain=? AND pool=? ORDER BY ts LIMIT 1", (chain, pool)).fetchone()[0]
+        liq_max = db.execute("SELECT MAX(liq) FROM tracked_log WHERE chain=? AND pool=? AND ts>?", (chain, pool, now - 6 * 3600)).fetchone()[0] or 0
+        _, _, _, price, mcap, liq, buys, sells, v1, v24, h1, h6 = row
+        avg_hour = v24 / 24 if v24 else 0
+        triggers = []
+        if buys >= 20 and buys >= 2 * max(sells, 1) and h1 >= 10:
+            triggers.append(("MOMENTUM", f"{buys} buys vs {sells} sells in the last hour, price {h1:+.0f}% in 1h"))
+        if v1 >= 5000 and avg_hour and v1 >= 5 * avg_hour:
+            triggers.append(("VOLUME", f"1h volume ${v1:,.0f} is {v1 / avg_hour:.1f}x its normal hourly volume"))
+        if price >= 1.5 * first:
+            triggers.append(("UP", f"price is {price / first:.2f}x since tracking started"))
+        if liq_max and liq < 0.7 * liq_max:
+            triggers.append(("LIQUIDITY", f"liquidity fell from ${liq_max:,.0f} to ${liq:,.0f} (-{(1 - liq / liq_max) * 100:.0f}%) in the last 6 hours"))
+        for kind, why in triggers:
+            if db.execute("SELECT 1 FROM tracked_msgs WHERE chain=? AND pool=? AND kind=? AND ts>?", (chain, pool, kind, now - TRACK_COOLDOWN * (6 if kind == "UP" else 1))).fetchone():
+                continue
+            db.execute("INSERT INTO tracked_msgs VALUES (?,?,?,?)", (chain, pool, kind, now))   # claim first, so a crash cannot cause a repeat
+            db.commit()
+            text = (f"TRACKED COIN: {sym} ({chain}) - {kind}\n{why}\n\n"
+                    f"Price ${price:.4g} | mcap ${mcap:,.0f} | liquidity ${liq:,.0f}\n"
+                    f"Last hour: {buys} buys / {sells} sells | 24h volume ${v24:,.0f}\n"
+                    + (f"CA: {token}\n" if token else "") +
+                    f"Chart: https://dexscreener.com/{DEX_SLUG.get(chain, chain)}/{pool}\n\n"
+                    "You asked to track this coin. Research only, not financial advice. Check liquidity and slippage before any trade.")
+            if not send_telegram(text):
+                db.execute("DELETE FROM tracked_msgs WHERE chain=? AND pool=? AND kind=? AND ts=?", (chain, pool, kind, now))
+                db.commit()
+
+
 def one_round():
     now = time.time()
     rows = db.execute(
@@ -267,6 +330,10 @@ def one_round():
         print("peak update failed:", type(e).__name__)
     check_exits(now)
     check_profits(now)
+    try:
+        check_tracked(now)
+    except Exception as e:
+        print('tracked check failed:', type(e).__name__)
     print(f"{time.strftime('%H:%M:%S')} following {len(rows)} alerted pools, "
           f"saved {saved} prices")
 

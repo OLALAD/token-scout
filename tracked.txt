@@ -1,0 +1,2 @@
+# chain pool SYMBOL token   (one coin per line; add a line to track another coin)
+eth 0x7C3ef649FbfDb54c9bB31Dbc1229DC772C000EC8 2027 0x3483FE3baC9Ca981f53E92f05603E1B32cd1b3cC
