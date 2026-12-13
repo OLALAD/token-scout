@@ -1,6 +1,6 @@
 """tokencheck.py (read-only): market data + GoPlus security + top holders for one contract address (EVM)."""
 import requests, sqlite3, time
-CA = "0x659c72d33192fEfA606dD7DC94c728DF7Faf7327"
+CA = "0x3483FE3baC9Ca981f53E92f05603E1B32cd1b3cC"
 d = requests.get(f"https://api.dexscreener.com/latest/dex/tokens/{CA}", timeout=25).json().get("pairs") or []
 print("pairs found:", len(d))
 for p in sorted(d, key=lambda x: -float((x.get("liquidity") or {}).get("usd") or 0))[:4]:
