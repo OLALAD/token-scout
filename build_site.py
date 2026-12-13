@@ -178,7 +178,36 @@ WHY = {
 }
 
 
-def skipped_page(row):
+WATCH_WHY = {
+    "overextended": "It had already risen more than 1000% in 24 hours, so a late buyer takes a big risk of buying the top.",
+    "too young": "It was under 2 hours old, so there is very little history to judge it by.",
+    "no big run": "It was up less than 100% in 24 hours, so the move had not clearly started.",
+    "same name as larger token": "A larger token has the same name, so this one may be a copy.",
+    "repeat wallets": "A few wallets seen in earlier faded coins were trading this one.",
+    "creator risk": "The wallet that created the token looked risky (new wallet, already sold, or many launches).",
+    "risk above limit": "Its risk score was above the normal limit of 60, but not high enough to skip it completely.",
+    "radar find": "Found by the ETH early radar (newest-pool list), not by the trending list.",
+}
+
+
+def watch_reason_text(reason):
+    out = []
+    for part in str(reason).replace(": ", " + ").split(" + "):
+        part = part.strip()
+        if part in ("EARLY RUNNER",) or part.startswith("YOUNG"):
+            out.append(f"<div><b>{part}</b>: it matched our early-runner profile (small sample, many such coins still fail).</div>")
+        elif part:
+            out.append(f"<div><b>{part}</b>: " + WATCH_WHY.get(part, "a rule held it back from becoming a normal alert.") + "</div>")
+    return "".join(out)
+
+
+def watch_rows(db):
+    return ns["q"](db, "SELECT w.chain, w.pool, w.symbol, w.reason, w.sent_at, w.price_usd, w.fdv, s.liq, s.score, s.risk "
+                       "FROM watch_alerts w LEFT JOIN shadow s ON s.chain=w.chain AND s.pool=w.pool "
+                       "ORDER BY w.sent_at DESC LIMIT 60")
+
+
+def skipped_page(row, kind="skip"):
     chain, pool, sym, reason, t0, p0, fdv, liq, score, risk = row
     db = ns["connect"]()
     q, esc, money, pct_html = ns["q"], ns["esc"], ns["money"], ns["pct_html"]
@@ -203,30 +232,30 @@ def skipped_page(row):
     app = ns["APP_NAME"]
     body = f"""<a href="../index.html">&larr; {esc(app)}</a>
 <div id="coinmeta" data-chain="{esc(chain)}" data-pool="{esc(pool)}" data-entry="{p0 or 0}"></div>
-<h1 style="margin-top:8px">{esc(sym)} <span class="chip warn">SKIPPED</span> <span class="muted" style="font-size:14px">{esc(ns['CHAIN_LABEL'].get(chain, chain))}</span></h1>
-<div class="sub">Skipped {esc(when(t0))} ({esc(ago(t0))}) &middot;
+<h1 style="margin-top:8px">{esc(sym)} <span class="chip warn">{"HIGH RISK WATCH" if kind == "watch" else "SKIPPED"}</span> <span class="muted" style="font-size:14px">{esc(ns['CHAIN_LABEL'].get(chain, chain))}</span></h1>
+<div class="sub">{"Watch sent" if kind == "watch" else "Skipped"} {esc(when(t0))} ({esc(ago(t0))}) &middot;
 <a href="https://dexscreener.com/{esc(slug)}/{esc(pool)}" target="_blank" rel="noopener">DexScreener</a> &middot;
 <a href="https://www.geckoterminal.com/{esc(chain)}/pools/{esc(pool)}" target="_blank" rel="noopener">GeckoTerminal</a></div>
-<h2>Why it was skipped</h2>
-<div class="box"><div><b>{esc(reason)}</b></div><div class="muted">{esc(WHY.get(reason, "A rule blocked the alert."))}</div></div>
+<h2>{"Why it was only a watch" if kind == "watch" else "Why it was skipped"}</h2>
+<div class="box">{watch_reason_text(reason) if kind == "watch" else "<div><b>" + esc(reason) + "</b></div><div class='muted'>" + esc(WHY.get(reason, "A rule blocked the alert.")) + "</div>"}</div>
 <div class="tiles">
-<div class="tile"><div class="v">{esc(price_fmt(p0))}</div><div class="l">price when skipped</div></div>
-<div class="tile"><div class="v live-pct">{pct_html(latest)}</div><div class="l">change since skipped</div></div>
-<div class="tile"><div class="v">{ns["xmult"](best)}</div><div class="l">peak since skipped ({pct_html(best)})</div></div>
+<div class="tile"><div class="v">{esc(price_fmt(p0))}</div><div class="l">price when {"watch was sent" if kind == "watch" else "skipped"}</div></div>
+<div class="tile"><div class="v live-pct">{pct_html(latest)}</div><div class="l">change since {"watch" if kind == "watch" else "skipped"}</div></div>
+<div class="tile"><div class="v">{ns["xmult"](best)}</div><div class="l">peak since {"watch" if kind == "watch" else "skipped"} ({pct_html(best)})</div></div>
 <div class="tile"><div class="v">{pct_html(worst)}</div><div class="l">worst recorded</div></div>
-<div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap when skipped</div></div>
+<div class="tile"><div class="v">{money(fdv)}</div><div class="l">market cap when {"watch was sent" if kind == "watch" else "skipped"}</div></div>
 <div class="tile"><div class="v live-mcap">{money(mcap_now)}</div><div class="l">market cap now</div></div>
 <div class="tile"><div class="v">{money(liq_now or liq)}</div><div class="l">liquidity</div></div>
-<div class="tile"><div class="v">{(score or 0):.0f} / {(risk or 0):.0f}</div><div class="l">score / risk when skipped</div></div>
+<div class="tile"><div class="v">{(score or 0):.0f} / {(risk or 0):.0f}</div><div class="l">score / risk at the time</div></div>
 </div>
-<h2>Price since it was skipped (our recorded checks)</h2><div class="box">{chart}</div>
+<h2>Price since {"the watch was sent" if kind == "watch" else "it was skipped"} (our recorded checks)</h2><div class="box">{chart}</div>
 <h2>Live chart and transactions</h2>
 <button class="btn" data-src="{esc(embed)}" onclick="var f=document.createElement('iframe');f.src=this.dataset.src;f.title='Live chart and transactions';this.replaceWith(f)">Load live chart and transactions</button>
 <div class="sub">Live view from DexScreener. It needs internet and may not load on some networks.</div>
 <h2>What the creator and safety checks said</h2><div class="box">{notes_html}</div>
-<div class="note">This token was NOT alerted. One coin proves little: judge a rule by its whole group in the
+<div class="note">{"This coin was sent only as a HIGH RISK WATCH, not a normal alert. Fast flips only, most of them fail." if kind == "watch" else "This token was NOT alerted."} One coin proves little: judge a rule by its whole group in the
 table on the home page. Research tool only, not financial advice.</div>"""
-    return ns["page"](f"{sym} (skipped) - {app}", body)
+    return ns["page"](f"{sym} ({'watch' if kind == 'watch' else 'skipped'}) - {app}", body)
 
 
 def shadow_section():
@@ -284,7 +313,7 @@ def watch_section():
         dead = bool(recs) and ((liq_now is not None and liq_now < 1000) or (now_pct is not None and now_pct <= -90))
         state = '<span class="chip warn">DEAD</span>' if dead else ('<span class="muted">tracking</span>' if recs else '<span class="muted">new</span>')
         slug = ns["DEX_SLUG"].get(chain, chain)
-        trs.append(f"<tr><td><a href=\"https://dexscreener.com/{esc(slug)}/{esc(pool)}\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td>"
+        trs.append(f"<tr><td><a href=\"coin/w-{esc(chain)}-{esc(pool)}.html\">{esc(sym)} &rarr;</a></td><td>{esc(reason)}</td>"
                    f"<td>{esc(ns['when'](sent))}</td><td class=\"num\">{money(fdv)}</td>"
                    f"<td class=\"num\">{ns['xmult'](best)}</td><td class=\"num\">{pct_html(now_pct)}</td>"
                    f"<td class=\"num\">{money(liq_now) if liq_now is not None else '-'}</td><td>{state}</td></tr>")
@@ -456,6 +485,16 @@ for row in shadow_rows(db):
         m += 1
     except Exception as e:
         print("skipped page failed:", row[2], type(e).__name__, str(e)[:80])
+w = 0
+try:
+    for row in watch_rows(db):
+        try:
+            open(f"{OUT}/coin/w-{row[0]}-{row[1]}.html", "w", encoding="utf-8").write(finish(skipped_page(row, "watch")))
+            w += 1
+        except Exception as e:
+            print("watch page failed:", row[2], type(e).__name__, str(e)[:80])
+except Exception as e:
+    print("watch pages skipped:", type(e).__name__)
 open(f"{OUT}/.nojekyll", "w").close()
 # Friendly page for links that no longer exist (for example coins from before the page was cleared)
 open(f"{OUT}/404.html", "w", encoding="utf-8").write(
@@ -467,4 +506,4 @@ open(f"{OUT}/404.html", "w", encoding="utf-8").write(
     '<p>This coin page was removed when the page was cleared, or the address is slightly different. '
     'The main page always works.</p>'
     '<a href="/token-scout/">Open Token Scout</a></body></html>')
-print(f"site built: index + {n} coin pages + {m} skipped-coin pages")
+print(f"site built: index + {n} coin pages + {m} skipped-coin pages + {w} watch pages")
