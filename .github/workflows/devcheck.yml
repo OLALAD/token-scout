@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              ethday) python ethday.py ;;
               tokencheck) python tokencheck.py ;;
               radarcatch) python radarcatch.py ;;
               clawdesnap) python clawdesnap.py ;;
@@ -166,6 +167,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              ethday) python ethday.py ;;
               tokencheck) python tokencheck.py ;;
               radarcatch) python radarcatch.py ;;
               clawdesnap) python clawdesnap.py ;;
