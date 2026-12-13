@@ -10,7 +10,6 @@ for tb in ("momentum_alerts", "watch_alerts"):
     try:
         for r in db.execute(f"select chain,pool,token from {tb} where upper(symbol) like 'CALYPSO%'"): tok[(r[0], r[1])] = r[2]
     except Exception: pass
-for r in db.execute("select chain,pool,token from momentum_log where 0"): pass
 for chain, pool, sym, t, fdv in rows:
     mint = tok.get((chain, pool))
     if not mint:
