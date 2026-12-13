@@ -6,6 +6,7 @@ rows = []
 for pool in [r[0] for r in db.execute("select distinct pool from eth_radar")]:
     s = db.execute("select ts,symbol,age_h,fdv,liq,h1,h6,buys,sells,buyers,vol1,price from eth_radar where pool=? order by ts", (pool,)).fetchall()
     f, l = s[0], s[-1]
+    if l[0] < now - 1800: continue     # stale: not seen in the last 30 min (dropped out of the list, often a rug)
     if l[4] < 10000 or l[9] < 10 or l[3] > 50e6 or l[3] < 20000: continue     # junk filter: liq>=10k, buyers>=10, mcap 20k-50M
     if "WBTC" in l[1] or "USDC" in l[1] or "USDT" in l[1] and "/ WETH" not in l[1]: pass
     grow = (l[11] / f[11]) if f[11] else 0

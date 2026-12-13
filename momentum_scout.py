@@ -455,7 +455,10 @@ def eth_radar(db):
                 a = p.get("attributes") or {}
                 pool = a.get("address")
                 liq = num(a.get("reserve_in_usd"))
-                if not pool or liq < 3000:
+                if not pool:
+                    continue
+                # Dec 13: keep recording a pool that is already tracked even if its liquidity drops (rug), so rugs show as dead in the review
+                if liq < 3000 and not db.execute("SELECT 1 FROM eth_radar WHERE pool=? LIMIT 1", (pool,)).fetchone():
                     continue
                 if db.execute("SELECT 1 FROM eth_radar WHERE pool=? AND ts>?", (pool, now - 480)).fetchone():
                     continue
