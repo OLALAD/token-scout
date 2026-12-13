@@ -439,6 +439,43 @@ def log_lag(db, kind, network, pool, symbol, scan_start, t_send, t_done, ok):
         print("lag log failed:", type(e).__name__)
 
 
+def eth_radar(db):
+    """Dec 13: ETH early radar. Records the newest Ethereum pools (GeckoTerminal new_pools, 3 pages) every cycle. Data only: no alerts, no rules.
+    Later we look back at the coins that ran (CALYPSO-type) to see what they looked like at 20-60 minutes old."""
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS eth_radar (pool TEXT, ts REAL, symbol TEXT, age_h REAL, fdv REAL, liq REAL, h1 REAL, h6 REAL, buys INTEGER, sells INTEGER, buyers INTEGER, vol1 REAL, price REAL)")
+        db.execute("CREATE INDEX IF NOT EXISTS eth_radar_pool ON eth_radar (pool, ts)")
+        now = time.time()
+        n = 0
+        for page in (1, 2, 3):
+            data = get_json(f"{GT}/networks/eth/new_pools", {"page": page})
+            if not data:
+                continue
+            for p in data.get("data", []):
+                a = p.get("attributes") or {}
+                pool = a.get("address")
+                liq = num(a.get("reserve_in_usd"))
+                if not pool or liq < 3000:
+                    continue
+                if db.execute("SELECT 1 FROM eth_radar WHERE pool=? AND ts>?", (pool, now - 480)).fetchone():
+                    continue
+                try:
+                    age = (now - calendar.timegm(time.strptime(a["pool_created_at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 3600
+                except Exception:
+                    age = -1
+                t = (a.get("transactions") or {}).get("h1") or {}
+                pc = a.get("price_change_percentage") or {}
+                db.execute("INSERT INTO eth_radar VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                           (pool, now, (a.get("name") or "")[:30], age, num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), liq,
+                            num(pc.get("h1")), num(pc.get("h6")), int(num(t.get("buys"))), int(num(t.get("sells"))), int(num(t.get("buyers"))),
+                            num((a.get("volume_usd") or {}).get("h1")), num(a.get("base_token_price_usd"))))
+                n += 1
+        db.commit()
+        print(f"[eth radar] {n} new-pool snapshots saved")
+    except Exception as e:
+        print("eth radar failed:", type(e).__name__)
+
+
 def one_cycle():
     cycle_t0 = time.time()
     now = time.time()
@@ -737,6 +774,8 @@ def one_cycle():
         db.commit()
         print(f"[{network}] {len(pools)} trending pools | {passed} passed filters | "
               f"rejected: {dict(rejected)}")
+
+    eth_radar(db)
 
     candidates.sort(key=lambda c: c[0], reverse=True)
     print(f"\n--- Momentum cycle done | {len(candidates)} candidates | {alerts} alerts | {time.time() - cycle_t0:.0f}s ---")
