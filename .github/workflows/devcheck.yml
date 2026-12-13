@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              blocktest) python blocktest.py ;;
               trackedcheck) python trackedcheck.py ;;
               reviewx) python reviewx.py ;;
               find2027) python find2027.py ;;
@@ -170,6 +171,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              blocktest) python blocktest.py ;;
               trackedcheck) python trackedcheck.py ;;
               reviewx) python reviewx.py ;;
               find2027) python find2027.py ;;
