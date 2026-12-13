@@ -587,6 +587,14 @@ def one_cycle():
                 "SELECT MAX(sent_at) FROM momentum_alerts WHERE chain = ? AND pool = ?",
                 (network, pool)).fetchone()[0]
             recently = last is not None and now - last < REALERT_AFTER
+            if last is not None and not recently:
+                # Dec 13 (FINE): a second normal alert at 2.7x the market cap of the first one was a poor entry (it rugged hours later).
+                # A repeat alert at more than 2x the first alert's market cap is sent only as a labelled HIGH RISK WATCH.
+                first_fdv = db.execute("SELECT fdv FROM momentum_alerts WHERE chain = ? AND pool = ? ORDER BY sent_at LIMIT 1", (network, pool)).fetchone()
+                if first_fdv and first_fdv[0] and info["fdv"] > 2 * first_fdv[0]:
+                    up = info["fdv"] / first_fdv[0]
+                    watch_reason = (watch_reason + " + " if watch_reason else "") + f"re-alert (market cap already {up:.1f}x since the first alert)"
+                    info["reasons"].append(f"Warning: this coin was already alerted at ${first_fdv[0]:,.0f} market cap and is now {up:.1f}x higher")
             min_score = 50 if info.get("lane") else MIN_SCORE   # early-runner lanes get a slightly lower score bar
             if info["score"] >= min_score and info["risk"] > WATCH_MAX_RISK and not recently:
                 shadow_log(db, network, pool, info, "risk above limit", now)
