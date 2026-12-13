@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              wartime2) python wartime2.py ;;
               wartime) python wartime.py ;;
               ethmom) python ethmom.py ;;
               blocktest) python blocktest.py ;;
@@ -173,6 +174,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              wartime2) python wartime2.py ;;
               wartime) python wartime.py ;;
               ethmom) python ethmom.py ;;
               blocktest) python blocktest.py ;;
