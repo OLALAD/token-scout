@@ -447,6 +447,7 @@ def eth_radar(db):
         db.execute("CREATE INDEX IF NOT EXISTS eth_radar_pool ON eth_radar (pool, ts)")
         now = time.time()
         n = 0
+        seen_pools = []
         for page in (1, 2, 3):
             data = get_json(f"{GT}/networks/eth/new_pools", {"page": page})
             if not data:
@@ -457,6 +458,7 @@ def eth_radar(db):
                 liq = num(a.get("reserve_in_usd"))
                 if not pool:
                     continue
+                seen_pools.append((p, a))
                 # Dec 13: keep recording a pool that is already tracked even if its liquidity drops (rug), so rugs show as dead in the review
                 if liq < 3000 and not db.execute("SELECT 1 FROM eth_radar WHERE pool=? LIMIT 1", (pool,)).fetchone():
                     continue
@@ -475,8 +477,10 @@ def eth_radar(db):
                 n += 1
         db.commit()
         print(f"[eth radar] {n} new-pool snapshots saved")
+        return seen_pools
     except Exception as e:
         print("eth radar failed:", type(e).__name__)
+        return []
 
 
 def one_cycle():
@@ -497,6 +501,26 @@ def one_cycle():
                 a = p.get("attributes") or {}
                 if a.get("address"):
                     pools[a["address"]] = (p, a)
+
+        radar_set = set()
+        if network == "eth":
+            # Dec 13 (CLAWDE): GeckoTerminal's ETH trending list is dominated by big tokens, so a real early coin can stay off it for hours.
+            # The radar's newest-pool list is also fed through the normal checks, but only ever as a HIGH RISK WATCH (never a normal alert).
+            try:
+                found = []
+                for p, a in eth_radar(db):
+                    ad = a.get("address")
+                    t = (a.get("transactions") or {}).get("h1") or {}
+                    if ad and ad not in pools and num(a.get("reserve_in_usd")) >= 30000 and num(t.get("buyers")) >= 50 \
+                            and num((a.get("price_change_percentage") or {}).get("h1")) >= 10:
+                        found.append((num(t.get("buyers")), ad, p, a))
+                for _, ad, p, a in sorted(found, key=lambda x: -x[0])[:5]:
+                    pools[ad] = (p, a)
+                    radar_set.add(ad)
+                if radar_set:
+                    print(f"[eth radar] {len(radar_set)} momentum pools added to the checks (watch-only)")
+            except Exception as e:
+                print("eth radar feed failed:", type(e).__name__)
 
         lowcap = set()
         if network == 'solana':
@@ -531,7 +555,11 @@ def one_cycle():
                 rejected['lowcap rules'] += 1
                 continue
             info['label'] = lane + ' TOKEN'
+            if pool in radar_set:
+                info["reasons"].append("Found by the ETH early radar (newest-pool list), not by the trending list")
             watch_reason = "overextended" if info.get("overextended") else None   # set when only the creator-risk, too-young, 24h or overextended rule stands in the way: sent as a HIGH RISK WATCH, not a normal alert
+            if pool in radar_set:
+                watch_reason = (watch_reason + " + " if watch_reason else "") + "radar find"
             passed += 1
             log_candidate(db, network, pool, a, 'passed', now, info)
 
@@ -777,8 +805,6 @@ def one_cycle():
         db.commit()
         print(f"[{network}] {len(pools)} trending pools | {passed} passed filters | "
               f"rejected: {dict(rejected)}")
-
-    eth_radar(db)
 
     candidates.sort(key=lambda c: c[0], reverse=True)
     print(f"\n--- Momentum cycle done | {len(candidates)} candidates | {alerts} alerts | {time.time() - cycle_t0:.0f}s ---")
