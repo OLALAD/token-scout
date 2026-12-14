@@ -1,6 +1,6 @@
 """tokencheck.py (read-only): market data + GoPlus security + top holders for one contract address (EVM)."""
 import requests, sqlite3, time
-CA = "0x3483FE3baC9Ca981f53E92f05603E1B32cd1b3cC"
+CA = "0xD57aC2efB08ebde6a72eee74d60D2d6Cc501EcC4"
 d = requests.get(f"https://api.dexscreener.com/latest/dex/tokens/{CA}", timeout=25).json().get("pairs") or []
 print("pairs found:", len(d))
 for p in sorted(d, key=lambda x: -float((x.get("liquidity") or {}).get("usd") or 0))[:4]:
@@ -22,3 +22,9 @@ for tb in ("candidates", "watch_alerts", "momentum_alerts"):
         n = db.execute(f"select count(*) from {tb} where pool in (%s)" % ",".join("?" * max(1, len(d))), [p["pairAddress"] for p in d] or [""]).fetchone()[0]
         print(f"scanner records in {tb}: {n}")
     except Exception as e: pass
+try:
+    import requests as _r
+    j = _r.get("https://api.dexscreener.com/latest/dex/tokens/" + CA, timeout=20).json()
+    for p in (j.get("pairs") or [])[:4]:
+        print("PAIR:", p["chainId"], p["pairAddress"], p["baseToken"]["symbol"], "liq", (p.get("liquidity") or {}).get("usd"), "fdv", p.get("fdv"), "dex", p.get("dexId"), "created", p.get("pairCreatedAt"), "| site/social:", [x.get("url") for x in ((p.get("info") or {}).get("websites") or [])][:1], [x.get("url") for x in ((p.get("info") or {}).get("socials") or [])][:2])
+except Exception as e: print("pairs err", e)
