@@ -446,6 +446,9 @@ def eth_radar(db):
         db.execute("CREATE TABLE IF NOT EXISTS eth_radar (pool TEXT, ts REAL, symbol TEXT, age_h REAL, fdv REAL, liq REAL, h1 REAL, h6 REAL, buys INTEGER, sells INTEGER, buyers INTEGER, vol1 REAL, price REAL)")
         db.execute("CREATE INDEX IF NOT EXISTS eth_radar_pool ON eth_radar (pool, ts)")
         now = time.time()
+        last = db.execute("SELECT MAX(ts) FROM eth_radar").fetchone()[0]
+        if last and now - last < 450:
+            return []      # Dec 14: one radar fetch per run, to save GeckoTerminal calls (2 failed scans in 6h came from rate limits)
         n = 0
         seen_pools = []
         for page in (1, 2, 3):
@@ -494,8 +497,8 @@ def sol_radar(db):
         if last and now - last < 450:
             return
         n = 0
-        for src, path, params in (("new", "new_pools", {"page": 1}), ("new", "new_pools", {"page": 2}),
-                                  ("tx", "pools", {"page": 1, "sort": "h24_tx_count_desc"}), ("tx", "pools", {"page": 2, "sort": "h24_tx_count_desc"})):
+        for src, path, params in (("new", "new_pools", {"page": 1}),
+                                  ("tx", "pools", {"page": 1, "sort": "h24_tx_count_desc"})):
             data = get_json(f"{GT}/networks/solana/{path}", params)
             if not data:
                 continue
