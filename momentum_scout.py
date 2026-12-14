@@ -483,6 +483,46 @@ def eth_radar(db):
         return []
 
 
+def sol_radar(db):
+    """Dec 14 (Pikku): data only, no alerts. Every ~8 minutes record Solana pools from lists other than the trending list
+    (newest pools and top pools by transactions), so we can later measure how much earlier than the trending list we could have seen the coins that ran."""
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS sol_radar (pool TEXT, ts REAL, symbol TEXT, age_h REAL, fdv REAL, liq REAL, h1 REAL, h6 REAL, buys INTEGER, sells INTEGER, buyers INTEGER, vol1 REAL, price REAL, src TEXT)")
+        db.execute("CREATE INDEX IF NOT EXISTS sol_radar_pool ON sol_radar (pool, ts)")
+        now = time.time()
+        last = db.execute("SELECT MAX(ts) FROM sol_radar").fetchone()[0]
+        if last and now - last < 450:
+            return
+        n = 0
+        for src, path, params in (("new", "new_pools", {"page": 1}), ("new", "new_pools", {"page": 2}),
+                                  ("tx", "pools", {"page": 1, "sort": "h24_tx_count_desc"}), ("tx", "pools", {"page": 2, "sort": "h24_tx_count_desc"})):
+            data = get_json(f"{GT}/networks/solana/{path}", params)
+            if not data:
+                continue
+            for p in data.get("data", []):
+                a = p.get("attributes") or {}
+                pool = a.get("address")
+                liq = num(a.get("reserve_in_usd"))
+                if not pool or liq < 3000:
+                    continue
+                try:
+                    age = (now - calendar.timegm(time.strptime(a["pool_created_at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 3600
+                except Exception:
+                    age = -1
+                t = (a.get("transactions") or {}).get("h1") or {}
+                pc = a.get("price_change_percentage") or {}
+                db.execute("INSERT INTO sol_radar VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                           (pool, now, (a.get("name") or "")[:30], age, num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), liq,
+                            num(pc.get("h1")), num(pc.get("h6")), int(num(t.get("buys"))), int(num(t.get("sells"))), int(num(t.get("buyers"))),
+                            num((a.get("volume_usd") or {}).get("h1")), num(a.get("base_token_price_usd")), src))
+                n += 1
+        db.execute("DELETE FROM sol_radar WHERE ts<?", (now - 10 * 86400,))
+        db.commit()
+        print(f"[sol radar] {n} snapshots saved")
+    except Exception as e:
+        print("sol radar failed:", type(e).__name__)
+
+
 def one_cycle():
     cycle_t0 = time.time()
     now = time.time()
@@ -501,6 +541,9 @@ def one_cycle():
                 a = p.get("attributes") or {}
                 if a.get("address"):
                     pools[a["address"]] = (p, a)
+
+        if network == "solana":
+            sol_radar(db)
 
         radar_set = set()
         if network == "eth":
