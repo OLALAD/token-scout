@@ -554,7 +554,7 @@ def one_cycle():
                 for p, a in eth_radar(db):
                     ad = a.get("address")
                     t = (a.get("transactions") or {}).get("h1") or {}
-                    if ad and ad not in pools and num(a.get("reserve_in_usd")) >= 30000 and num(t.get("buyers")) >= 50 \
+                    if ad and ad not in pools and num(a.get("reserve_in_usd")) >= 15000 and num(t.get("buyers")) >= 50 \
                             and num((a.get("price_change_percentage") or {}).get("h1")) >= 10:
                         found.append((num(t.get("buyers")), ad, p, a))
                 for _, ad, p, a in sorted(found, key=lambda x: -x[0])[:5]:
