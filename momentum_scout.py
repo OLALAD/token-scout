@@ -228,6 +228,11 @@ def evm_security_check(network, token):
                f"sell tax {sell_tax * 100:.0f}%, contract {verified}, "
                f"holders {holder_count}" + onchain)
 
+    # Dec 15 (after GOAT/TWO): owner able to change holder balances = hard block; mintable = loud warning in the message
+    if str(info.get("owner_change_balance")) == "1":
+        return False, "owner can change holder balances", summary
+    if str(info.get("is_mintable")) == "1":
+        summary += " | WARNING: owner can mint new tokens"
     if info.get("is_honeypot") == "1":
         return False, "honeypot", summary
     if info.get("cannot_sell_all") == "1":
@@ -426,6 +431,8 @@ def build_alert(network, pool, token, i):
         "",
         "Momentum can reverse fast. Most tokens fail. Not financial advice.",
     ]
+    if "WATCH" in str(i.get("label", "")):
+        lines.insert(-1, "WARNING: watch coins are high risk. Passing our checks is not proof of safety: a creator can still rug, mint or burn holders' tokens. Only use money you can afford to lose.")
     return "\n".join(lines)
 
 
