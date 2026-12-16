@@ -39,7 +39,11 @@ lines = ["SCANNER ALIVE " + time.strftime("%H:%M", lt),
          f"Last 6 hours: {seen} new coins looked at, {passed} passed the first filters, "
          f"{blocked} then blocked by safety rules, {alerts} alerts sent.",
          f"Alerted coins being tracked (24h): {tracked}."]
-if ago is None or ago > 60:
+ok_runs = one("SELECT COUNT(*) FROM run_health WHERE ts > ? AND cycles > 0 AND scout_died = 0", (now - 3600,)) or 0
+if (ago is None or ago > 60) and ok_runs >= 3:
+    # Dec 16: a quiet market is not a stuck scanner - runs are finishing scan cycles, there is just nothing new
+    lines.append(f"No new coin for {'a long time' if ago is None else f'{ago:.0f} minutes'}, but the scanner is running normally ({ok_runs} good runs in the last hour). The market is just quiet.")
+elif ago is None or ago > 60:
     lines.append("WARNING: the scanner has not seen a new coin for "
                  + ("a long time" if ago is None else f"{ago:.0f} minutes")
                  + ". It may be stuck. Check the Actions tab on GitHub.")
