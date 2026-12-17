@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              pairsafe) python pairsafe.py ;;
               quietmovers) python quietmovers.py ;;
               risktest) python risktest.py ;;
               blocknames) python blocknames.py ;;
@@ -186,6 +187,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              pairsafe) python pairsafe.py ;;
               quietmovers) python quietmovers.py ;;
               risktest) python risktest.py ;;
               blocknames) python blocknames.py ;;
