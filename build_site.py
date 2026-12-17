@@ -207,6 +207,18 @@ def watch_rows(db):
                        "ORDER BY w.sent_at DESC LIMIT 60")
 
 
+THESIS_HTML = """<details class="box" style="margin-top:14px"><summary><b>Your own check before buying anything (6 steps)</b></summary>
+<ol>
+<li><b>Story:</b> say in one line why people would care about this coin this week.</li>
+<li><b>Contract:</b> check it on <a href="https://gopluslabs.io/token-security" target="_blank" rel="noopener">GoPlus</a> or <a href="https://rugcheck.xyz" target="_blank" rel="noopener">RugCheck</a>: owner powers (change balances, mint, pause), unlocked liquidity, unverified code, high tax.</li>
+<li><b>Holders:</b> are a few wallets holding a big share? Did the creator keep or sell a lot?</li>
+<li><b>Liquidity:</b> can you get out? Liquidity far below market cap means one sale moves the price.</li>
+<li><b>Buying quality:</b> many different buyers, buys above sells. The same wallets repeating is a bot pattern.</li>
+<li><b>Exit plan first:</b> amount, profit target and loss limit decided before you buy.</li>
+</ol>
+<div class="muted">A clean checklist is not proof of safety: a creator can still rug, mint or burn holders' tokens. Use a separate wallet, only money you can afford to lose, and revoke old approvals on <a href="https://revoke.cash" target="_blank" rel="noopener">revoke.cash</a>. Research tool only, not financial advice.</div></details>"""
+
+
 def skipped_page(row, kind="skip"):
     chain, pool, sym, reason, t0, p0, fdv, liq, score, risk = row
     db = ns["connect"]()
@@ -476,12 +488,12 @@ for chain, pool in pools:
         continue
     if page:
         page = page.replace('href="/"', 'href="../index.html"')
-        open(f"{OUT}/coin/{chain}-{pool}.html", "w", encoding="utf-8").write(finish(page))
+        open(f"{OUT}/coin/{chain}-{pool}.html", "w", encoding="utf-8").write(finish(page.replace("</body>", THESIS_HTML + "</body>", 1)))
         n += 1
 m = 0
 for row in shadow_rows(db):
     try:
-        open(f"{OUT}/coin/s-{row[0]}-{row[1]}.html", "w", encoding="utf-8").write(finish(skipped_page(row)))
+        open(f"{OUT}/coin/s-{row[0]}-{row[1]}.html", "w", encoding="utf-8").write(finish(skipped_page(row).replace("</body>", THESIS_HTML + "</body>", 1)))
         m += 1
     except Exception as e:
         print("skipped page failed:", row[2], type(e).__name__, str(e)[:80])
@@ -489,7 +501,7 @@ w = 0
 try:
     for row in watch_rows(db):
         try:
-            open(f"{OUT}/coin/w-{row[0]}-{row[1]}.html", "w", encoding="utf-8").write(finish(skipped_page(row, "watch")))
+            open(f"{OUT}/coin/w-{row[0]}-{row[1]}.html", "w", encoding="utf-8").write(finish(skipped_page(row, "watch").replace("</body>", THESIS_HTML + "</body>", 1)))
             w += 1
         except Exception as e:
             print("watch page failed:", row[2], type(e).__name__, str(e)[:80])
