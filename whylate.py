@@ -20,3 +20,8 @@ try:
     rows = db.execute("select ts,fdv,liq,h1,buyers from eth_radar where pool=? order by ts", (POOL,)).fetchall()
     print("eth_radar rows:", len(rows), "first", T(rows[0][0]) if rows else "-")
 except Exception as e: print("eth_radar err", e)
+try:
+    cols = [r[1] for r in db.execute("pragma table_info(alert_lag)")]
+    print("alert_lag cols:", cols)
+    for r in db.execute("select * from alert_lag order by rowid desc limit 6"): print("  ", [ (T(x) if isinstance(x, float) and x > 1.7e9 else x) for x in r ])
+except Exception as e: print("alert_lag err", e)
