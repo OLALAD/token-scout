@@ -204,7 +204,7 @@ def watch_reason_text(reason):
 def watch_rows(db):
     return ns["q"](db, "SELECT w.chain, w.pool, w.symbol, w.reason, w.sent_at, w.price_usd, w.fdv, s.liq, s.score, s.risk "
                        "FROM watch_alerts w LEFT JOIN shadow s ON s.chain=w.chain AND s.pool=w.pool "
-                       "ORDER BY w.sent_at DESC LIMIT 60")
+                       "WHERE w.sent_at >= %s ORDER BY w.sent_at DESC LIMIT 60" % float(ns["PAGE_START"]))
 
 
 THESIS_HTML = """<details class="box" style="margin-top:14px"><summary><b>Your own check before buying anything (6 steps)</b></summary>
@@ -311,7 +311,7 @@ def watch_section():
     db = ns["connect"]()
     q, esc, money, pct_html = ns["q"], ns["esc"], ns["money"], ns["pct_html"]
     try:
-        rows = q(db, "SELECT chain, pool, symbol, reason, sent_at, price_usd, fdv FROM watch_alerts ORDER BY sent_at DESC LIMIT 60")
+        rows = q(db, "SELECT chain, pool, symbol, reason, sent_at, price_usd, fdv FROM watch_alerts WHERE sent_at >= %s ORDER BY sent_at DESC LIMIT 60" % float(ns["PAGE_START"]))
     except Exception:
         return ""
     trs = []
