@@ -493,6 +493,48 @@ def eth_radar(db):
         return []
 
 
+def bsc_radar(db):
+    """Dec 18: BSC early radar, data only (no alerts, no rules). Every ~8 minutes record the newest BNB Chain pools (GeckoTerminal new_pools, 2 pages).
+    Test standard (set Dec 18): by Dec 22, 2+ coins seen 30+ min before the scanner, tradeable when first seen, that grew 2x+ - otherwise switched off."""
+    try:
+        db.execute("CREATE TABLE IF NOT EXISTS bsc_radar (pool TEXT, ts REAL, symbol TEXT, age_h REAL, fdv REAL, liq REAL, h1 REAL, h6 REAL, buys INTEGER, sells INTEGER, buyers INTEGER, vol1 REAL, price REAL)")
+        db.execute("CREATE INDEX IF NOT EXISTS bsc_radar_pool ON bsc_radar (pool, ts)")
+        now = time.time()
+        last = db.execute("SELECT MAX(ts) FROM bsc_radar").fetchone()[0]
+        if last and now - last < 450:
+            return
+        n = 0
+        for page in (1, 2):
+            data = get_json(f"{GT}/networks/bsc/new_pools", {"page": page})
+            if not data:
+                continue
+            for p in data.get("data", []):
+                a = p.get("attributes") or {}
+                pool = a.get("address")
+                liq = num(a.get("reserve_in_usd"))
+                if not pool:
+                    continue
+                if liq < 3000 and not db.execute("SELECT 1 FROM bsc_radar WHERE pool=? LIMIT 1", (pool,)).fetchone():
+                    continue
+                if db.execute("SELECT 1 FROM bsc_radar WHERE pool=? AND ts>?", (pool, now - 480)).fetchone():
+                    continue
+                try:
+                    age = (now - calendar.timegm(time.strptime(a["pool_created_at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 3600
+                except Exception:
+                    age = -1
+                t = (a.get("transactions") or {}).get("h1") or {}
+                pc = a.get("price_change_percentage") or {}
+                db.execute("INSERT INTO bsc_radar VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                           (pool, now, (a.get("name") or "")[:30], age, num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), liq,
+                            num(pc.get("h1")), num(pc.get("h6")), int(num(t.get("buys"))), int(num(t.get("sells"))), int(num(t.get("buyers"))),
+                            num((a.get("volume_usd") or {}).get("h1")), num(a.get("base_token_price_usd"))))
+                n += 1
+        db.commit()
+        print(f"[bsc radar] {n} new-pool snapshots saved")
+    except Exception as e:
+        print("bsc radar failed:", type(e).__name__)
+
+
 def sol_radar(db):
     """Dec 14 (Pikku): data only, no alerts. Every ~8 minutes record Solana pools from lists other than the trending list
     (newest pools and top pools by transactions), so we can later measure how much earlier than the trending list we could have seen the coins that ran."""
@@ -556,6 +598,8 @@ def one_cycle():
         # the early ones had under $30k market cap with liquidity above market cap). sol_radar() is kept so it can be re-enabled by restoring the call below.
         # if network == "solana":
         #     sol_radar(db)
+        if network == "bsc":
+            bsc_radar(db)
 
         radar_set = set()
         if network == "eth":
