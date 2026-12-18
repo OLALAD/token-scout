@@ -552,8 +552,10 @@ def one_cycle():
                 if a.get("address"):
                     pools[a["address"]] = (p, a)
 
-        if network == "solana":
-            sol_radar(db)
+        # Dec 18: Solana radar switched off at the user's request after a 4-day test (1,498 pools; of 7 growers 3x+ none was tradeable earlier than the scanner:
+        # the early ones had under $30k market cap with liquidity above market cap). sol_radar() is kept so it can be re-enabled by restoring the call below.
+        # if network == "solana":
+        #     sol_radar(db)
 
         radar_set = set()
         if network == "eth":
