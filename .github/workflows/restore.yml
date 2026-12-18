@@ -1,0 +1,35 @@
+name: restore-database
+# Manual only. Loads a DATABASE BACKUP file (by its Telegram file id) back into the scanner's database cache.
+# Default is a dry run: it downloads and checks the backup but changes nothing. Set apply=true to really restore.
+on:
+  workflow_dispatch:
+    inputs:
+      file_id:
+        description: "Telegram file id of the backup file"
+        required: true
+      apply:
+        description: "true = replace the live database with this backup"
+        default: "false"
+concurrency:
+  group: token-scout
+  cancel-in-progress: false
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Download and check the backup
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python restore.py "${{ inputs.file_id }}" tokens.db
+      - name: Save as the live database
+        if: ${{ inputs.apply == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: tokens.db*
+          key: db-${{ github.run_id }}
