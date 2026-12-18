@@ -818,6 +818,17 @@ def one_cycle():
                     shadow_log(db, network, pool, info, "security check", now)
                     print("(skipped " + info["symbol"] + " on " + network + ": " + why + ")")
                     continue
+                if network == "solana":
+                    # Dec 18: linked-wallet ("bundle") check, display only for now. Results are logged so we can compare them with outcomes before ever using them as a rule.
+                    try:
+                        import cluster
+                        cr = cluster.check(token)
+                        info["reasons"].append(cr["summary"])
+                        db.execute("CREATE TABLE IF NOT EXISTS cluster_log (chain TEXT, pool TEXT, symbol TEXT, ts REAL, pct REAL, linked INTEGER, looked INTEGER)")
+                        if cr.get("ok"):
+                            db.execute("INSERT INTO cluster_log VALUES (?,?,?,?,?,?,?)", (network, pool, info["symbol"], now, cr["pct"], cr["linked"], cr["looked"]))
+                    except Exception as e:
+                        print("cluster check failed:", type(e).__name__)
                 if summary:
                     info["reasons"].append(summary)
                     if network != "solana" and ("not available" in summary or "unavailable" in summary):

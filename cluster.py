@@ -60,8 +60,25 @@ def funded_by(wallet, db):
     return funder or None
 
 
+_cache = {}
+_runs = [0]
+MAX_PER_RUN = 12      # at most this many coins per scanner run, so the scan never stalls on Helius
+
+
 def check(mint):
     """Returns dict(ok, pct, linked, looked, summary) or dict(ok=False, summary=...)."""
+    hit = _cache.get(mint)
+    if hit and time.time() - hit[0] < 900:
+        return hit[1]
+    if _runs[0] >= MAX_PER_RUN:
+        return {"ok": False, "summary": "Cluster check skipped (limit per run)"}
+    _runs[0] += 1
+    r = _check(mint)
+    _cache[mint] = (time.time(), r)
+    return r
+
+
+def _check(mint):
     if not KEY:
         return {"ok": False, "summary": "Cluster check unavailable (no Helius key)"}
     try:
