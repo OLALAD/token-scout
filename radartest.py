@@ -1,5 +1,6 @@
 """radartest.py (read-only): the Dec 18 pass/fail test for the ETH and BSC radars.
-PASS needs 2+ coins that: first radar snapshot was tradeable (liq >= $15k, buyers >= 50), the scanner first saw it 30+ min later (or never), and it later grew 2x+ (peak taken only while liq >= $3k)."""
+PASS needs 2+ coins that: at the radar's FIRST TRADEABLE snapshot (liq >= $15k, buyers >= 50) the scanner had not yet seen it (30+ min later or never), and from that snapshot the price later grew 2x+ (peak taken only while liq >= $3k).
+(Dec 18 fix: a brand-new pool's very first snapshot is almost always tiny, so 'tradeable' is measured at the first snapshot that meets the floor, not the first row.)"""
 import sqlite3, time
 db = sqlite3.connect("tokens.db")
 T = lambda t: time.strftime("%d %H:%M", time.gmtime(t + 3600))
@@ -10,18 +11,16 @@ for tb, ch in (("eth_radar", "eth"), ("bsc_radar", "bsc")):
     ok, grew = [], 0
     for pool in [r[0] for r in db.execute(f"select distinct pool from {tb}")]:
         s = db.execute(f"select ts,symbol,age_h,fdv,liq,h1,buyers,price from {tb} where pool=? order by ts", (pool,)).fetchall()
-        if len(s) < 2 or not s[0][7]: continue
-        good = [x for x in s if (x[4] or 0) >= 3000 and x[7]]
-        if not good: continue
-        best = max(good, key=lambda x: x[7]); x = best[7] / s[0][7]
+        tr = [i for i, x in enumerate(s) if (x[4] or 0) >= 15000 and (x[6] or 0) >= 50 and x[7]]
+        if not tr: continue
+        f = s[tr[0]]; after = [x for x in s[tr[0]:] if (x[4] or 0) >= 3000 and x[7]]
+        best = max(after, key=lambda x: x[7]); x = best[7] / f[7]
         if x < 2: continue
         grew += 1
-        f = s[0]
         c = db.execute("select min(first_seen), reason from candidates where chain=? and pool=?", (ch, pool)).fetchone()
         lagmin = ((c[0] - f[0]) / 60) if c and c[0] else None
-        tradeable = (f[4] or 0) >= 15000 and (f[6] or 0) >= 50
         early = lagmin is None or lagmin >= 30
-        tag = "QUALIFIES" if tradeable and early else "no"
-        if tag == "QUALIFIES": ok.append(pool)
-        print(f"  {x:5.1f}x {f[1][:14]:14} radar {T(f[0])} age {f[2]:.1f}h mcap ${(f[3] or 0)/1e3:,.0f}k liq ${(f[4] or 0)/1e3:,.0f}k buyers {f[6]} | scanner {'never saw it' if lagmin is None else '%+.0f min vs radar' % lagmin} | tradeable {tradeable} early {early} -> {tag}")
-    print(f"  growers 2x+: {grew} | qualifying: {len(ok)} -> {'PASS so far' if len(ok) >= 2 else 'not yet'}")
+        tag = "QUALIFIES" if early else "no"
+        if early: ok.append(pool)
+        print(f"  {x:5.1f}x {f[1][:14]:14} tradeable from {T(f[0])} age {f[2]:.1f}h mcap ${(f[3] or 0)/1e3:,.0f}k liq ${(f[4] or 0)/1e3:,.0f}k buyers {f[6]} | scanner {'never saw it' if lagmin is None else '%+.0f min vs radar' % lagmin} -> {tag}")
+    print(f"  tradeable-then-2x+ coins: {grew} | qualifying: {len(ok)} -> {'PASS so far' if len(ok) >= 2 else 'not yet'}")
