@@ -17,7 +17,7 @@ Research and alert tool for memecoins on Solana, BNB Chain (BSC) and Ethereum. I
 
 ## Current rules (Dec 18)
 - Chains: Solana, BSC, Ethereum. Base was dropped on Dec 11.
-- Solana coins must be 6 hours to 30 days old (changed from 1 hour on Dec 18). ETH and BSC: 1 hour to 30 days.
+- Every coin, on every chain, must be 6 hours to 30 days old to become an alert or a watch (changed from 1 hour on Dec 18).
 - Market cap $20k-$50M, liquidity at least $15k, enough trades and buyers, buys at least 50%, 1h change at least +5%, score at least 60, risk at most 60 (61-85 only a watch).
 - Blocks: honeypot, high tax, liquidity above market cap, bot-like buying, repeat wallets, creator rugged before, ETH/BSC owner can change holder balances, plus the Solana holder checks.
 - Radars: ETH and BSC new-pool recorders (data only), plus an ETH feed of the most active older pools that goes through the checks as watch-only. Pass/fail review on Dec 22: at least 2 coins that were tradeable, seen 30+ minutes before the scanner, and grew 2x or more; otherwise they are removed. The Solana radar was switched off on Dec 18.
