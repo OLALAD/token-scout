@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              whylate) python whylate.py ;;
               restoretest) python restoretest.py ;;
               backup) FORCE=1 python backup.py ;;
               radartest) python radartest.py ;;
@@ -190,6 +191,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              whylate) python whylate.py ;;
               restoretest) python restoretest.py ;;
               backup) FORCE=1 python backup.py ;;
               radartest) python radartest.py ;;
