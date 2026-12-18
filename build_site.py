@@ -211,7 +211,7 @@ THESIS_HTML = """<details class="box" style="margin-top:14px"><summary><b>Your o
 <ol>
 <li><b>Story:</b> say in one line why people would care about this coin this week.</li>
 <li><b>Contract:</b> check it on <a href="https://gopluslabs.io/token-security" target="_blank" rel="noopener">GoPlus</a> or <a href="https://rugcheck.xyz" target="_blank" rel="noopener">RugCheck</a>: owner powers (change balances, mint, pause), unlocked liquidity, unverified code, high tax.</li>
-<li><b>Holders:</b> are a few wallets holding a big share? Did the creator keep or sell a lot?</li>
+<li><b>Holders and clusters:</b> are a few wallets holding a big share? Did the creator keep or sell a lot? Paste the contract address into <a href="https://bubblemaps.io" target="_blank" rel="noopener">Bubblemaps</a> and look for big linked clusters of wallets (a sign the coin was bundled). The scanner does not check this for you.</li>
 <li><b>Liquidity:</b> can you get out? Liquidity far below market cap means one sale moves the price.</li>
 <li><b>Buying quality:</b> many different buyers, buys above sells. The same wallets repeating is a bot pattern.</li>
 <li><b>Exit plan first:</b> amount, profit target and loss limit decided before you buy.</li>
