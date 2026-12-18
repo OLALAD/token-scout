@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              radar6h) python radar6h.py ;;
               agetest) python agetest.py ;;
               sakura) python sakura.py ;;
               launchpads) python launchpads.py ;;
@@ -194,6 +195,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              radar6h) python radar6h.py ;;
               agetest) python agetest.py ;;
               sakura) python sakura.py ;;
               launchpads) python launchpads.py ;;
