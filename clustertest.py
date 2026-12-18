@@ -5,7 +5,7 @@ db = sqlite3.connect("tokens.db")
 pools = db.execute("select distinct chain,pool,symbol,sent_at from (select chain,pool,symbol,sent_at from momentum_alerts union all select chain,pool,symbol,sent_at from watch_alerts) where chain='solana' order by sent_at desc limit 40").fetchall()
 done = 0
 for ch, pool, sym, sent in pools:
-    if done >= 14: break
+    if done >= 9: break
     try:
         p = (requests.get(f"https://api.dexscreener.com/latest/dex/pairs/solana/{pool}", timeout=20).json().get("pairs") or [None])[0]
         pr = db.execute("select price_usd,liquidity from shadow_prices where chain=? and pool=? and ts>=? order by ts", (ch, pool, sent)).fetchall()

@@ -6,7 +6,8 @@ import requests
 import holders
 
 KEY = os.getenv("HELIUS_API_KEY")
-TOP_N = 12
+TOP_N = 10
+PACE = 0.6      # seconds between Helius calls: the free plan answers 429 (slow down) when we go faster
 
 
 def _db():
@@ -27,7 +28,11 @@ def funded_by(wallet, db):
             params = {"api-key": KEY, "limit": 100}
             if before:
                 params["before"] = before
+            time.sleep(PACE)
             r = requests.get(f"https://api.helius.xyz/v0/addresses/{wallet}/transactions", params=params, timeout=20)
+            if r.status_code == 429:
+                time.sleep(2.5)
+                r = requests.get(f"https://api.helius.xyz/v0/addresses/{wallet}/transactions", params=params, timeout=20)
             if r.status_code != 200:
                 return None
             txs = r.json() or []
