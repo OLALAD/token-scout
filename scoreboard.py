@@ -2,9 +2,18 @@
 import sqlite3, time
 db = sqlite3.connect("tokens.db")
 now = time.time()
+def _report_start():
+    """Dec 18: reports and the page count only things from page_start.txt on; the database keeps all history."""
+    try:
+        return float(open("page_start.txt").read().strip())
+    except Exception:
+        return 0.0
+
+START = _report_start()
+
 try: db.execute("SELECT 1 FROM alert_peaks LIMIT 1"); has_peaks = True
 except Exception: has_peaks = False
-rows = db.execute("SELECT chain,pool,symbol,sent_at,price_usd FROM momentum_alerts WHERE price_usd>0 ORDER BY sent_at").fetchall()
+rows = db.execute("SELECT chain,pool,symbol,sent_at,price_usd FROM momentum_alerts WHERE price_usd>0 AND sent_at>=? ORDER BY sent_at", (START,)).fetchall()
 def stats(since, label):
     n = peak15 = peak2 = up = dead = 0
     for ch, pool, sym, sent, p0 in rows:
@@ -58,7 +67,7 @@ print(paper(now - 7 * 86400, "last 7 days"))
 def watch_paper():
     """Paper result of the HIGH RISK WATCH messages: sell at 1.5x or stop at -30%, from saved price checks (no fees)."""
     try:
-        rows_w = db.execute("SELECT chain,pool,symbol,reason,sent_at,price_usd FROM watch_alerts WHERE price_usd>0").fetchall()
+        rows_w = db.execute("SELECT chain,pool,symbol,reason,sent_at,price_usd FROM watch_alerts WHERE price_usd>0 AND sent_at>=?", (START,)).fetchall()
     except Exception:
         return "HIGH RISK WATCH: none sent yet"
     tot = n = wins = 0

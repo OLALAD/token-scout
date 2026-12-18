@@ -98,9 +98,17 @@ def print_section(title, results, horizons):
                   f" | median {statistics.median(vals):+.0f}% | average {statistics.mean(vals):+.0f}%")
 
 
+def _report_start():
+    """Dec 18: reports and the page count only things from page_start.txt on; the database keeps all history."""
+    try:
+        return float(open("page_start.txt").read().strip())
+    except Exception:
+        return 0.0
+
+
 def momentum_section():
     rows = q("SELECT symbol, chain, pool, sent_at, price_usd, fdv "
-             "FROM momentum_alerts ORDER BY sent_at")
+             "FROM momentum_alerts WHERE sent_at >= %s ORDER BY sent_at" % _report_start())
     alerts = [dict(symbol=r[0], chain=r[1], pool=r[2], sent_at=r[3],
                    entry=r[4], mcap=r[5]) for r in rows]
 

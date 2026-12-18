@@ -85,11 +85,19 @@ def due_pools(db, now, cap=90):
     return [(c, p) for _, c, p in due[:cap]]
 
 
+def _report_start():
+    """Dec 18: reports and the page count only things from page_start.txt on; the database keeps all history."""
+    try:
+        return float(open("page_start.txt").read().strip())
+    except Exception:
+        return 0.0
+
+
 def outcomes(db):
     """Per candidate: price ratios at about 1h / 6h / 24h after first seen, best and worst ratio."""
     _tables(db)
     cands = db.execute("SELECT chain, pool, symbol, first_seen, reason, price0, fdv0, passed_at "
-                       "FROM candidates").fetchall()
+                       "FROM candidates WHERE first_seen >= ?", (_report_start(),)).fetchall()
     out = []
     for chain, pool, sym, t0, reason, p0, fdv0, passed_at in cands:
         samples = db.execute("SELECT ts, price_usd FROM candidate_prices WHERE chain=? AND pool=? "

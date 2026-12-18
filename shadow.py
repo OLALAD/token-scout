@@ -132,7 +132,7 @@ def report():
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA busy_timeout=120000")
     _tables(db)
-    rows = db.execute("SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq FROM shadow WHERE reason = 'creator risk' ORDER BY first_seen").fetchall()
+    rows = db.execute("SELECT chain, pool, symbol, reason, first_seen, price_usd, fdv, liq FROM shadow WHERE reason = 'creator risk' AND first_seen >= ? ORDER BY first_seen", (_report_start(),)).fetchall()
     if not rows:
         print("No skipped tokens recorded yet. Let the scanner run.")
         return
@@ -165,6 +165,14 @@ def report():
         print()
     print("Reading it: if most blocked tokens are down 70%+, the rule is saving you.")
     print("If many ran 2x+, the rule may be too strict. Small samples: wait for 15+ per rule.")
+
+
+def _report_start():
+    """Dec 18: reports and the page count only things from page_start.txt on; the database keeps all history."""
+    try:
+        return float(open("page_start.txt").read().strip())
+    except Exception:
+        return 0.0
 
 
 if __name__ == "__main__":
