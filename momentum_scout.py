@@ -497,6 +497,15 @@ def eth_radar(db):
         return []
 
 
+RADAR_MIN_AGE_H = 6      # Dec 18 (user decision): ETH radar feeds only pass pools that are 6h+ old, same idea as the Solana 6h rule
+
+def pool_age_h(a):
+    try:
+        return (time.time() - calendar.timegm(time.strptime(a["pool_created_at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 3600
+    except Exception:
+        return -1
+
+
 def bsc_radar(db):
     """Dec 18: BSC early radar, data only (no alerts, no rules). Every ~8 minutes record the newest BNB Chain pools (GeckoTerminal new_pools, 2 pages).
     Test standard (set Dec 18): by Dec 22, 2+ coins seen 30+ min before the scanner, tradeable when first seen, that grew 2x+ - otherwise switched off."""
@@ -615,7 +624,7 @@ def one_cycle():
                     ad = a.get("address")
                     t = (a.get("transactions") or {}).get("h1") or {}
                     if ad and ad not in pools and num(a.get("reserve_in_usd")) >= 15000 and num(t.get("buyers")) >= 50 \
-                            and num((a.get("price_change_percentage") or {}).get("h1")) >= 10:
+                            and num((a.get("price_change_percentage") or {}).get("h1")) >= 10 and pool_age_h(a) >= RADAR_MIN_AGE_H:
                         found.append((num(t.get("buyers")), ad, p, a))
                 for _, ad, p, a in sorted(found, key=lambda x: -x[0])[:5]:
                     pools[ad] = (p, a)
@@ -640,7 +649,7 @@ def one_cycle():
                         t = (a.get("transactions") or {}).get("h1") or {}
                         pc = a.get("price_change_percentage") or {}
                         liq = num(a.get("reserve_in_usd"))
-                        if liq >= 3000 and not db.execute("SELECT 1 FROM eth_radar WHERE pool=? AND ts>?", (ad, time.time() - 480)).fetchone():
+                        if liq >= 3000 and 0 < (num(a.get("fdv_usd")) or num(a.get("market_cap_usd"))) <= 50e6 and not db.execute("SELECT 1 FROM eth_radar WHERE pool=? AND ts>?", (ad, time.time() - 480)).fetchone():
                             try:
                                 age = (time.time() - calendar.timegm(time.strptime(a["pool_created_at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 3600
                             except Exception:
@@ -649,7 +658,7 @@ def one_cycle():
                                        (ad, time.time(), (a.get("name") or "")[:30], age, num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), liq,
                                         num(pc.get("h1")), num(pc.get("h6")), int(num(t.get("buys"))), int(num(t.get("sells"))), int(num(t.get("buyers"))),
                                         num((a.get("volume_usd") or {}).get("h1")), num(a.get("base_token_price_usd"))))
-                        if ad not in pools and liq >= 15000 and num(t.get("buyers")) >= 40 and num(pc.get("h1")) >= 10 and added < 3:
+                        if ad not in pools and liq >= 15000 and num(t.get("buyers")) >= 40 and num(pc.get("h1")) >= 10 and added < 3 and pool_age_h(a) >= RADAR_MIN_AGE_H and 0 < (num(a.get("fdv_usd")) or num(a.get("market_cap_usd"))) <= 50e6:
                             pools[ad] = (p, a)
                             radar_set.add(ad)
                             added += 1

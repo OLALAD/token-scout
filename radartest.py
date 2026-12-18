@@ -1,6 +1,6 @@
 """radartest.py (read-only): the Dec 18 pass/fail test for the ETH and BSC radars.
 PASS needs 2+ coins that: at the radar's FIRST TRADEABLE snapshot (liq >= $15k, buyers >= 50) the scanner had not yet seen it (30+ min later or never), and from that snapshot the price later grew 2x+ (peak taken only while liq >= $3k).
-(Dec 18 fix: a brand-new pool's very first snapshot is almost always tiny, so 'tradeable' is measured at the first snapshot that meets the floor, not the first row.)"""
+(Dec 18, second change: only pools 6h or older count, and giants over $50M market cap are ignored, as the user decided on Dec 18. Dec 18 fix: a brand-new pool's very first snapshot is almost always tiny, so 'tradeable' is measured at the first snapshot that meets the floor, not the first row.)"""
 import sqlite3, time
 db = sqlite3.connect("tokens.db")
 T = lambda t: time.strftime("%d %H:%M", time.gmtime(t + 3600))
@@ -11,7 +11,7 @@ for tb, ch in (("eth_radar", "eth"), ("bsc_radar", "bsc")):
     ok, grew = [], 0
     for pool in [r[0] for r in db.execute(f"select distinct pool from {tb}")]:
         s = db.execute(f"select ts,symbol,age_h,fdv,liq,h1,buyers,price from {tb} where pool=? order by ts", (pool,)).fetchall()
-        tr = [i for i, x in enumerate(s) if (x[4] or 0) >= 15000 and (x[6] or 0) >= 50 and x[7]]
+        tr = [i for i, x in enumerate(s) if (x[4] or 0) >= 15000 and (x[6] or 0) >= 50 and x[7] and (x[2] or 0) >= 6 and 0 < (x[3] or 0) <= 50e6]
         if not tr: continue
         f = s[tr[0]]; after = [x for x in s[tr[0]:] if (x[4] or 0) >= 3000 and x[7]]
         best = max(after, key=lambda x: x[7]); x = best[7] / f[7]
