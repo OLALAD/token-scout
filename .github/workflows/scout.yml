@@ -98,6 +98,10 @@ jobs:
         continue-on-error: true
         run: python heartbeat.py || true
 
+      - name: Daily database backup to Telegram (once a day, after 03:00 Lagos)
+        continue-on-error: true
+        run: python backup.py || true
+
       - name: Dev watch (new launches by watched wallets)
         continue-on-error: true
         run: python devwatch.py || true
