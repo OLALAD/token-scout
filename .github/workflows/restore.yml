@@ -4,8 +4,8 @@ name: restore-database
 on:
   workflow_dispatch:
     inputs:
-      file_id:
-        description: "Telegram file id of the backup file"
+      file_ids:
+        description: "Telegram file ids of the backup parts, comma separated, or the word auto"
         required: true
       apply:
         description: "true = replace the live database with this backup"
@@ -26,7 +26,7 @@ jobs:
       - name: Download and check the backup
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: python restore.py "${{ inputs.file_id }}" tokens.db
+        run: python restore.py "${{ inputs.file_ids }}" tokens.db
       - name: Save as the live database
         if: ${{ inputs.apply == 'true' }}
         uses: actions/cache/save@v4
