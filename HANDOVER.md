@@ -17,10 +17,10 @@ Research and alert tool for memecoins on Solana, BNB Chain (BSC) and Ethereum. I
 
 ## Current rules (Dec 18)
 - Chains: Solana, BSC, Ethereum. Base was dropped on Dec 11.
-- Solana coins must be 6 hours to 30 days old. ETH and BSC: 1 hour to 30 days.
+- Solana coins must be 6 hours to 30 days old (changed from 1 hour on Dec 18). ETH and BSC: 1 hour to 30 days.
 - Market cap $20k-$50M, liquidity at least $15k, enough trades and buyers, buys at least 50%, 1h change at least +5%, score at least 60, risk at most 60 (61-85 only a watch).
 - Blocks: honeypot, high tax, liquidity above market cap, bot-like buying, repeat wallets, creator rugged before, ETH/BSC owner can change holder balances, plus the Solana holder checks.
-- Radars (data only): ETH and BSC new-pool recorders. Pass/fail review on Dec 22. The Solana radar was switched off on Dec 18.
+- Radars: ETH and BSC new-pool recorders (data only), plus an ETH feed of the most active older pools that goes through the checks as watch-only. Pass/fail review on Dec 22: at least 2 coins that were tradeable, seen 30+ minutes before the scanner, and grew 2x or more; otherwise they are removed. The Solana radar was switched off on Dec 18.
 - Any rule change should be tested on past data first.
 
 ## Where things live
@@ -37,9 +37,12 @@ Stored only in GitHub: repo Settings -> Secrets and variables -> Actions. Names:
 - If messages stop for more than a few hours: open the Actions tab on GitHub, check the latest `token-scout` run. A red cross or no new run in 30 minutes means the chain broke; run the workflow by hand (Run workflow).
 
 ## Restoring from a backup
-1. Download the latest `backup-YYYY-MM-DD.db.gz` from Telegram.
-2. Give it to Claude (or a developer) with: "restore this backup into the scanner database".
-3. They unpack it and load it into the Actions cache with a one-off workflow, then start the scanner.
+The daily backup arrives in Telegram as one or more files named `backup-YYYY-MM-DD.db.xz.part1`, `.part2`, ... (each under 15 MB because the bot can only download files up to 20 MB). Keep all parts of the latest day.
+1. In the Telegram chat with the bot, send (forward) all parts of ONE backup day to the bot. The bot only sees files sent within the last 24 hours.
+2. On GitHub open Actions -> `restore-database` -> Run workflow. Type `auto` as `file_ids`. Leave `apply` as `false` first: this is a dry run that downloads, joins, unpacks and checks the backup, and prints row counts.
+3. If the check says `integrity: ok` and the counts look right, run it again with `apply` set to `true`. That replaces the live database. The next scanner run uses it.
+4. Or give the files to Claude and say "restore this backup" and Claude does the steps with you.
+The download, unpack and check path was tested on Dec 18 and matched the live database row for row. The final apply step was not run, because it would overwrite the live database.
 
 ## Safety habits for trading
 Use a separate wallet and money you can afford to lose. Check the contract address on GoPlus or RugCheck. Never share a seed phrase. Review approvals on revoke.cash. A clean checklist is not proof of safety: a creator can still rug, mint or burn holders' tokens.
