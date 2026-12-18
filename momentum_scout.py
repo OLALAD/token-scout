@@ -43,6 +43,7 @@ CALL_GAP = 1             # extra pause (GeckoTerminal spacing across all jobs is
 
 # --- which tokens are considered at all ---
 MIN_AGE_HOURS = 1
+SOL_MIN_AGE_HOURS = 6    # Dec 18: Solana only; ETH and BSC keep MIN_AGE_HOURS
 MAX_AGE_DAYS = 30
 MIN_MCAP = 20_000
 MAX_MCAP = 50_000_000
@@ -303,6 +304,8 @@ def assess(a, allow_overextended=False, network=""):
     except (KeyError, ValueError, TypeError):
         return None, "age"
     age_h = (time.time() - created) / 3600
+    if network == "solana" and age_h < SOL_MIN_AGE_HOURS:
+        return None, "age"      # Dec 18 (user decision): Solana coins must be 6h+ old - no young lanes, no 'too young' watches on Solana
     young_lane = None
     if age_h < MIN_AGE_HOURS and network and young_lane_ok(a, age_h):
         young_lane = young_lane_ok(a, age_h)
