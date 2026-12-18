@@ -43,6 +43,7 @@ CALL_GAP = 1             # extra pause (GeckoTerminal spacing across all jobs is
 
 # --- which tokens are considered at all ---
 MIN_AGE_HOURS = 1
+_eth_active_last = 0.0
 SOL_MIN_AGE_HOURS = 6    # Dec 18: Solana only; ETH and BSC keep MIN_AGE_HOURS
 MAX_AGE_DAYS = 30
 MIN_MCAP = 20_000
@@ -623,6 +624,40 @@ def one_cycle():
                     print(f"[eth radar] {len(radar_set)} momentum pools added to the checks (watch-only)")
             except Exception as e:
                 print("eth radar feed failed:", type(e).__name__)
+            # Dec 18 (WARTIME 0xf64c: a 3.5-day-old pool woke up and the trending list only showed it hours later): also look at the most active
+            # ETH pools of the last 24h, not only the newest ones. One GeckoTerminal call about every 8 minutes; same checks, watch-only, recorded in eth_radar for the Dec 22 test.
+            try:
+                global _eth_active_last
+                if time.time() - _eth_active_last >= 450:
+                    _eth_active_last = time.time()
+                    data = get_json(f"{GT}/networks/eth/pools", {"sort": "h24_tx_count_desc", "page": 1})
+                    added = 0
+                    for p in (data or {}).get("data", []):
+                        a = p.get("attributes") or {}
+                        ad = a.get("address")
+                        if not ad:
+                            continue
+                        t = (a.get("transactions") or {}).get("h1") or {}
+                        pc = a.get("price_change_percentage") or {}
+                        liq = num(a.get("reserve_in_usd"))
+                        if liq >= 3000 and not db.execute("SELECT 1 FROM eth_radar WHERE pool=? AND ts>?", (ad, time.time() - 480)).fetchone():
+                            try:
+                                age = (time.time() - calendar.timegm(time.strptime(a["pool_created_at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 3600
+                            except Exception:
+                                age = -1
+                            db.execute("INSERT INTO eth_radar VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                       (ad, time.time(), (a.get("name") or "")[:30], age, num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), liq,
+                                        num(pc.get("h1")), num(pc.get("h6")), int(num(t.get("buys"))), int(num(t.get("sells"))), int(num(t.get("buyers"))),
+                                        num((a.get("volume_usd") or {}).get("h1")), num(a.get("base_token_price_usd"))))
+                        if ad not in pools and liq >= 15000 and num(t.get("buyers")) >= 40 and num(pc.get("h1")) >= 10 and added < 3:
+                            pools[ad] = (p, a)
+                            radar_set.add(ad)
+                            added += 1
+                    db.commit()
+                    if added:
+                        print(f"[eth active] {added} active older pools added to the checks (watch-only)")
+            except Exception as e:
+                print("eth active feed failed:", type(e).__name__)
 
         lowcap = set()
         if network == 'solana':
