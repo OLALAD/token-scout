@@ -16,19 +16,40 @@ def _db():
 
 
 def funded_by(wallet, db):
+    """Who first sent this wallet SOL? Reads the wallet's oldest transactions from Helius (free route). Fresh wallets, the ones that
+    matter for bundles, have few transactions; an old busy wallet (over 300 transactions) is left as unknown."""
     row = db.execute("SELECT funder FROM wallet_funder WHERE wallet=?", (wallet,)).fetchone()
     if row:
         return row[0] or None
+    before, oldest = None, None
     try:
-        r = requests.get(f"https://api.helius.xyz/v1/wallet/{wallet}/funded-by", params={"api-key": KEY}, timeout=15)
-        if r.status_code == 404:
-            funder = ""                       # no funding found, remember that
-        elif r.status_code != 200:
-            return None                       # unavailable now, do not cache
+        for _ in range(3):
+            params = {"api-key": KEY, "limit": 100}
+            if before:
+                params["before"] = before
+            r = requests.get(f"https://api.helius.xyz/v0/addresses/{wallet}/transactions", params=params, timeout=20)
+            if r.status_code != 200:
+                return None
+            txs = r.json() or []
+            if not txs:
+                break
+            oldest = txs[-1]
+            before = oldest.get("signature")
+            if len(txs) < 100:
+                break
         else:
-            funder = (r.json() or {}).get("funder") or ""
+            return None                           # still more history: an old busy wallet, unknown
     except Exception:
         return None
+    funder = ""
+    # walk the oldest page from the very first transaction forward and take the first incoming SOL transfer
+    for tx in reversed(txs):
+        for nt in tx.get("nativeTransfers") or []:
+            if nt.get("toUserAccount") == wallet and nt.get("fromUserAccount") and nt.get("amount", 0) > 0:
+                funder = nt["fromUserAccount"]
+                break
+        if funder:
+            break
     db.execute("INSERT OR REPLACE INTO wallet_funder VALUES (?,?,?)", (wallet, funder, time.time()))
     db.commit()
     return funder or None
