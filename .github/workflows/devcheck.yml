@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              flagcheck) python flagcheck.py ;;
               sakura2) python sakura2.py ;;
               funddiag) python funddiag.py ;;
               fundtest) python fundtest.py ;;
@@ -201,6 +202,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              flagcheck) python flagcheck.py ;;
               sakura2) python sakura2.py ;;
               funddiag) python funddiag.py ;;
               fundtest) python fundtest.py ;;
