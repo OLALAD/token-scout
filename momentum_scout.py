@@ -620,7 +620,9 @@ def one_cycle():
             # The radar's newest-pool list is also fed through the normal checks, but only ever as a HIGH RISK WATCH (never a normal alert).
             try:
                 found = []
-                for p, a in eth_radar(db):
+                # Dec 22: ETH new-pool radar removed (radartest: 0 of 10 later 2x coins were seen by it before the scanner did). Function kept.
+                db.execute("CREATE TABLE IF NOT EXISTS eth_radar (pool TEXT, ts REAL, symbol TEXT, age_h REAL, fdv REAL, liq REAL, h1 REAL, h6 REAL, buys INTEGER, sells INTEGER, buyers INTEGER, vol1 REAL, price REAL)")
+                for p, a in []:
                     ad = a.get("address")
                     t = (a.get("transactions") or {}).get("h1") or {}
                     if ad and ad not in pools and num(a.get("reserve_in_usd")) >= 15000 and num(t.get("buyers")) >= 50 \
