@@ -16,7 +16,9 @@ def num(x):
 def snap_sol(token):
     """Returns (creator, {wallet: pct of supply}) for the top 10 holders (a single wallet over 30% is treated as the pool and skipped)."""
     import holders
-    bal = holders.get_balances(token)
+    try: bal = holders.get_balances(token)
+    except Exception:
+        time.sleep(4); bal = holders.get_balances(token)
     tot = sum(bal.values())
     if tot <= 0: return None
     rows = sorted(bal.items(), key=lambda x: -x[1])
