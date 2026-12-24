@@ -48,6 +48,7 @@ SOL_MIN_AGE_HOURS = 6    # Dec 18: despite the name, now the minimum age on ALL 
 MAX_AGE_DAYS = 30
 MIN_MCAP = 20_000
 MAX_MCAP = 50_000_000
+ALERT_MAX_MCAP = 5_000_000   # above this a coin is a watch-only (Dec 24)
 MIN_LIQUIDITY = 15_000
 QUOTES = {"SOL", "WSOL", "WETH", "ETH", "WBNB", "BNB", "USDC", "USDT", "USDBC", "DAI", "FDUSD"}; STABLES = {"USDC", "USDT", "USDBC", "DAI", "FDUSD"}
 
@@ -611,8 +612,7 @@ def one_cycle():
         # the early ones had under $30k market cap with liquidity above market cap). sol_radar() is kept so it can be re-enabled by restoring the call below.
         # if network == "solana":
         #     sol_radar(db)
-        if network == "bsc":
-            bsc_radar(db)
+        # Dec 24: BSC radar removed (0 later-2x coins in 6,165 pools). Function kept.
 
         radar_set = set()
         if network == "eth":
@@ -743,6 +743,9 @@ def one_cycle():
                     up = info["fdv"] / first_fdv[0]
                     watch_reason = (watch_reason + " + " if watch_reason else "") + f"re-alert (market cap already {up:.1f}x since the first alert)"
                     info["reasons"].append(f"Warning: this coin was already alerted at ${first_fdv[0]:,.0f} market cap and is now {up:.1f}x higher")
+            # Dec 24 review: every alert above $5M market cap lost (SAKURA, MEH, FINE #2, KURO: paper 0.70x, none peaked above +20%), so those go out as a labelled HIGH RISK WATCH only.
+            if info["fdv"] > ALERT_MAX_MCAP:
+                watch_reason = (watch_reason + " + " if watch_reason else "") + "market cap above $5M"
             min_score = 50 if info.get("lane") else MIN_SCORE   # early-runner lanes get a slightly lower score bar
             if info["score"] >= min_score and info["risk"] > WATCH_MAX_RISK and not recently:
                 shadow_log(db, network, pool, info, "risk above limit", now)
