@@ -107,6 +107,11 @@ jobs:
         timeout-minutes: 3
         run: python cacheck.py || true
 
+      - name: Wallet watch (log-only test: do insiders sell before liquidity drains?)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python walletwatch.py || true
+
       - name: Dev watch (new launches by watched wallets)
         continue-on-error: true
         run: python devwatch.py || true
