@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              catest) python cacheck.py --test ;;
               review24) python review24.py ;;
               clusterlog) python clusterlog.py ;;
               flagcheck) python flagcheck.py ;;
@@ -204,6 +205,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              catest) python cacheck.py --test ;;
               review24) python review24.py ;;
               clusterlog) python clusterlog.py ;;
               flagcheck) python flagcheck.py ;;

@@ -102,6 +102,11 @@ jobs:
         continue-on-error: true
         run: python backup.py || true
 
+      - name: Answer contract addresses sent to the bot
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python cacheck.py || true
+
       - name: Dev watch (new launches by watched wallets)
         continue-on-error: true
         run: python devwatch.py || true
