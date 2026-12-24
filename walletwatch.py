@@ -16,9 +16,12 @@ def num(x):
 def snap_sol(token):
     """Returns (creator, {wallet: pct of supply}) for the top 10 holders (a single wallet over 30% is treated as the pool and skipped)."""
     import holders
-    try: bal = holders.get_balances(token)
-    except Exception:
-        time.sleep(4); bal = holders.get_balances(token)
+    bal = None
+    for i in range(4):
+        try: bal = holders.get_balances(token); break
+        except Exception as e:
+            if i == 3: raise
+            time.sleep(8)
     tot = sum(bal.values())
     if tot <= 0: return None
     rows = sorted(bal.items(), key=lambda x: -x[1])
@@ -85,6 +88,7 @@ if __name__ == "__main__":
         for ch in ("solana", "eth"):
             r = db.execute("select pool,token,symbol from momentum_alerts where chain=? and token is not null order by sent_at desc limit 1", (ch,)).fetchone()
             if not r: continue
-            s = snap_sol(r[1]) if ch == "solana" else snap_evm(ch, r[1])
+            try: s = snap_sol(r[1]) if ch == "solana" else snap_evm(ch, r[1])
+            except Exception as e: print("==", ch, r[2], "failed:", type(e).__name__, str(e)[:60]); continue
             print("==", ch, r[2], "| result:", "none (no data)" if not s else f"creator {str(s[0])[:10]} holds {s[2] if s[2] is None else round(s[2],2)}% | top10 total {sum(s[1].values()):.1f}% | wallets {len(s[1])}")
     else: main()
