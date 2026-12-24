@@ -50,3 +50,8 @@ Use a separate wallet and money you can afford to lose. Check the contract addre
 ## Reset on Dec 18, 2026 (12:41 Lagos)
 The public page and the daily report counts were reset: `page_start.txt` holds the start time, and everything counted before it is hidden from the page and reports. The database still holds all history, and the test routes (radartest, risktest, agecheck, ...) can still read it. To undo, put an earlier time in `page_start.txt`.
 Numbers just before the reset, for comparison (Dec 16 20:00 report): last 7 days 31 alerts, 77% reached 1.5x, 35% reached 2x, 70% dead, paper average 1.04x; all time 63 alerts, 63% reached 1.5x, 71% dead. Rules then: 1h minimum age. From the reset on: 6h minimum age on every chain.
+
+
+## Dec 24 changes
+- Alerts above $5M market cap (all chains) are sent as HIGH RISK WATCH only (reason: market cap above $5M).
+- ETH new-pool radar (Dec 22) and BSC radar (Dec 24) removed after failing tests; ETH active-older-pools feed kept.
