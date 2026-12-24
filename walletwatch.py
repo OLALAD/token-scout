@@ -14,24 +14,22 @@ def num(x):
     except Exception: return 0.0
 
 def snap_sol(token):
-    """Returns (creator, {wallet: pct of supply}) for the top 10 holders (a single wallet over 30% is treated as the pool and skipped)."""
-    import holders
-    bal = None
-    for i in range(4):
-        try: bal = holders.get_balances(token); break
-        except Exception as e:
-            if i == 3: raise
-            time.sleep(8)
-    tot = sum(bal.values())
-    if tot <= 0: return None
-    rows = sorted(bal.items(), key=lambda x: -x[1])
-    rows = [(w, a / tot * 100) for w, a in rows if a / tot < 0.30][:10]
-    creator = None
-    try:
-        d = requests.get(f"https://api.rugcheck.xyz/v1/tokens/{token}/report", timeout=20).json()
-        creator = d.get("creator")
-    except Exception: pass
-    cp = (bal.get(creator, 0) / tot * 100) if creator else None
+    """Returns (creator, {wallet: pct of supply}, creator pct) for the top 10 holders. Uses RugCheck's holder list (one free call; Helius getTokenAccounts
+    is throttled too hard on the free plan). A single wallet over 30% is treated as the pool and skipped."""
+    d = None
+    for i in range(3):
+        try:
+            r = requests.get(f"https://api.rugcheck.xyz/v1/tokens/{token}/report", timeout=25)
+            if r.status_code == 200: d = r.json(); break
+        except Exception: pass
+        time.sleep(4)
+    if not d: return None
+    th = d.get("topHolders") or []
+    rows = [((h.get("owner") or h.get("address")), num(h.get("pct"))) for h in th if (h.get("owner") or h.get("address"))]
+    rows = [(w, p) for w, p in rows if p < 30][:10]
+    if not rows: return None
+    creator = d.get("creator")
+    cp = dict(rows).get(creator, 0.0) if creator else None
     return creator, dict(rows), cp
 
 def snap_evm(chain, token):
