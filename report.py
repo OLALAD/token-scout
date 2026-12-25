@@ -113,12 +113,16 @@ def momentum_section():
                    entry=r[4], mcap=r[5]) for r in rows]
 
     def series(a):
-        rows = list(q("SELECT ts, price_usd FROM alert_prices WHERE chain = ? AND pool = ?",
-                      (a["chain"], a["pool"])))
+        import cleanprices   # Dec 25: drop bad price ticks at collapsing liquidity (e.g. +414,376%)
+        raw = list(q("SELECT ts, price_usd, liquidity FROM alert_prices WHERE chain = ? AND pool = ?",
+                     (a["chain"], a["pool"])))
+        rows = cleanprices.clean_series(raw, a["entry"])
         try:   # the real chart high, so quick spikes between price samples are counted
             hi = q("SELECT high FROM alert_peaks WHERE chain = ? AND pool = ?", (a["chain"], a["pool"]))
             if hi and hi[0][0]:
-                rows.append((a["sent_at"] + 1, hi[0][0]))
+                best = cleanprices.best_peak(rows, a["entry"], hi[0][0])
+                if best > max([p for _, p in rows if p] + [a["entry"]]):
+                    rows.append((a["sent_at"] + 1, best))
         except Exception:
             pass
         return rows

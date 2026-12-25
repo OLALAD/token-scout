@@ -20,10 +20,13 @@ def stats(since, label):
         if sent < since or now - sent < 3 * 3600: continue      # give each alert 3 hours before it counts
         ps = db.execute("SELECT price_usd, liquidity FROM alert_prices WHERE chain=? AND pool=? AND ts>=? ORDER BY ts", (ch, pool, sent)).fetchall()
         if not ps: continue
-        hi = max([p[0] for p in ps if p[0]] + [p0])
+        import cleanprices   # Dec 25: ignore bad price ticks at collapsing liquidity
+        cl = cleanprices.clean_series([(i, p[0], p[1]) for i, p in enumerate(ps)], p0)
+        ch_high = None
         if has_peaks:
             r = db.execute("SELECT high FROM alert_peaks WHERE chain=? AND pool=?", (ch, pool)).fetchone()
-            if r and r[0]: hi = max(hi, r[0])
+            if r and r[0]: ch_high = r[0]
+        hi = cleanprices.best_peak(cl, p0, ch_high)
         last, liq = ps[-1]
         n += 1
         peak15 += hi / p0 >= 1.5
