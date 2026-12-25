@@ -1,6 +1,7 @@
 """thesis.py: "Thesis check" lines for alert and watch messages. DISPLAY ONLY, never blocks or scores.
 Free data only (DexScreener): does the coin list a website / X / Telegram / description, and does a bigger token use the same name?"""
 import time
+from urllib.parse import quote
 import requests
 
 _cache = {}
@@ -12,6 +13,8 @@ def lines(network, token, symbol, fdv):
     if hit and time.time() - hit[0] < 1800:
         return hit[1]
     out = []
+    xl = (f"X search (tap to open, newest first): contract https://x.com/search?q={quote(token)}&f=live"
+          + (f" | cashtag https://x.com/search?q={quote('$' + symbol.strip())}&f=live" if (symbol or "").strip() else ""))
     try:
         pairs = requests.get(f"https://api.dexscreener.com/latest/dex/tokens/{token}", timeout=15).json().get("pairs") or []
         webs, socs, desc = [], [], ""
@@ -45,6 +48,7 @@ def lines(network, token, symbol, fdv):
             elif len(same) >= 3: out.append(f"{len(same)} other tokens with the same symbol trade on this chain: a name flood. Make sure this is the contract you meant.")
     except Exception as e:
         print("thesis lines failed:", type(e).__name__)
-        return []
+        return [xl]
+    out.append(xl)
     _cache[key] = (time.time(), out)
     return out
