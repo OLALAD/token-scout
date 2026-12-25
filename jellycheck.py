@@ -1,6 +1,6 @@
 """jellycheck.py (read-only): full check of one Solana contract + which scanner pools belong to it."""
 import sqlite3, requests, time
-CA = "E5JGJFcy8dRwhCtj2RZYDSTJY9DuT2o5m3JceXp6NpKP"
+CA = "FYgaJcuqXyL7RWdpgUHcxc2Lx74hDUyhuvEAAMv8pump"
 import cacheck
 print(cacheck.report(CA))
 T = lambda t: time.strftime("%d %b %H:%M", time.gmtime(t + 3600)) + " Lagos"
