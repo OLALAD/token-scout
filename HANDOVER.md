@@ -55,3 +55,6 @@ Numbers just before the reset, for comparison (Dec 16 20:00 report): last 7 days
 ## Dec 24 changes
 - Alerts above $5M market cap (all chains) are sent as HIGH RISK WATCH only (reason: market cap above $5M).
 - ETH new-pool radar (Dec 22) and BSC radar (Dec 24) removed after failing tests; ETH active-older-pools feed kept.
+
+- Dec 25: alert and watch messages now include "Thesis check" lines (website/X/Telegram links from DexScreener, description, same-name bigger token or name flood). Display only, never blocks. Code: thesis.py.
+- Dec 24: address checker (cacheck.py, paste a contract address to the bot), wallet watch test (walletwatch.py, wwreport route), both after the scan step.
