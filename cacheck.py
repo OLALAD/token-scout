@@ -29,7 +29,9 @@ def report(ca):
     chain = p.get("chainId"); sym = (p.get("baseToken") or {}).get("symbol"); name = (p.get("baseToken") or {}).get("name")
     liq = num((p.get("liquidity") or {}).get("usd")); mcap = num(p.get("fdv") or p.get("marketCap"))
     pc = p.get("priceChange") or {}; tx1 = (p.get("txns") or {}).get("h1") or {}; v24 = num((p.get("volume") or {}).get("h24"))
-    age = (time.time() - p["pairCreatedAt"] / 1000) / 3600 if p.get("pairCreatedAt") else None
+    created = [x["pairCreatedAt"] for x in pairs if x.get("pairCreatedAt") and num((x.get("liquidity") or {}).get("usd")) >= 1000]
+    created = created or [p["pairCreatedAt"]] if p.get("pairCreatedAt") else created
+    age = (time.time() - min(created) / 1000) / 3600 if created else None   # coin age = its oldest real pool, not the biggest pool
     L.append(f"CHECK: {sym} ({name}) on {chain}")
     L.append(f"Price ${p.get('priceUsd')} | mcap {money(mcap)} | liquidity {money(liq)} | 24h volume {money(v24)}")
     L.append(f"Change: 1h {pc.get('h1')}% | 6h {pc.get('h6')}% | 24h {pc.get('h24')}%")
