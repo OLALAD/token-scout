@@ -429,6 +429,12 @@ def build_alert(network, pool, token, i):
         "Why:",
     ]
     lines += [f" - {r}" for r in i["reasons"]]
+    try:
+        import thesis   # Dec 25: display-only thesis lines (links, description, same-name tokens)
+        tl = thesis.lines(network, token, i["symbol"], i["fdv"])
+        if tl: lines += [""] + tl
+    except Exception as e:
+        print("thesis failed:", type(e).__name__)
     lines += [
         "",
         f"Contract: {token}",
