@@ -39,13 +39,13 @@ for ch in ("solana", "eth", "bsc"):
 ages = [x["age"] for x in Ar if x["age"] is not None]
 print(f"alerts with age known {len(ages)}/{len(Ar)} | youngest at alert {min(ages):.1f}h" if ages else "no age data", "| any alert under 6h:", [ (x['sym'], round(x['age'],1)) for x in Ar if x['age'] is not None and x['age'] < 5.9])
 print("\nby mcap at alert (since reset, alerts):")
-for lo, hi in ((0,250e3),(250e3,1e6),(1e6,5e6),(5e6,1e12)):
+for lo, hi in ((0,250e3),(250e3,1e6),(1e6,2e6),(2e6,5e6),(5e6,1e12)):
     line(f"${lo/1e3:,.0f}k-${hi/1e3:,.0f}k" if hi < 1e12 else f">${lo/1e6:.0f}M", [x for x in Ar if lo <= x["fdv"] < hi])
 print("\n=== ETH, ALL HISTORY, by mcap at send ===")
 for kind, S in (("alerts", A), ("watch", W)):
     e = [x for x in S if x["ch"] == "eth"]
     print(f" {kind}: {len(e)}")
-    for lo, hi, nm in ((0,1e6,"<$1M"),(1e6,5e6,"$1M-5M"),(5e6,1e12,">$5M")): line(nm, [x for x in e if lo <= x["fdv"] < hi])
+    for lo, hi, nm in ((0,1e6,"<$1M"),(1e6,2e6,"$1M-2M"),(2e6,3e6,"$2M-3M"),(3e6,5e6,"$3M-5M"),(5e6,1e12,">$5M")): line(nm, [x for x in e if lo <= x["fdv"] < hi])
 print("\nETH alerts list:")
 for x in sorted([x for x in A if x["ch"] == "eth"], key=lambda x: x["sent"]): print(f"  {T(x['sent'])} {x['sym']:10} mcap ${x['fdv']/1e6:5.2f}M paper {x['paper']:.2f} peak {x['peak']:.2f}x dead {int(x['dead'])}")
 print("\nALERTS vs WATCH since reset:")
