@@ -58,3 +58,4 @@ Numbers just before the reset, for comparison (Dec 16 20:00 report): last 7 days
 
 - Dec 25: alert and watch messages now include "Thesis check" lines (website/X/Telegram links from DexScreener, description, same-name bigger token or name flood). Display only, never blocks. Code: thesis.py.
 - Dec 24: address checker (cacheck.py, paste a contract address to the bot), wallet watch test (walletwatch.py, wwreport route), both after the scan step.
+- Dec 28: alert/watch messages include an "Example exit plan" line (take profit +50%, wrong if -30% or liquidity -30%). Display only. Wallet watch now logs creator only. ROADMAP.md holds the owner roadmap with status.
