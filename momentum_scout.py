@@ -435,6 +435,11 @@ def build_alert(network, pool, token, i):
         if tl: lines += [""] + tl
     except Exception as e:
         print("thesis failed:", type(e).__name__)
+    try:   # Dec 28: example exit plan (display only). Levels match the paper test in our reports: sell at +50%, stop at -30%.
+        f, lq = float(i["fdv"]), float(i["liq"])
+        lines += ["", f"Example exit plan: take profit near ${f * 1.5:,.0f} market cap (+50%). Idea is wrong if market cap falls to ${f * 0.7:,.0f} (-30%) or liquidity drops below ${lq * 0.7:,.0f}. In our results most alerts lose about 40% within 6 hours, so decide your exit before buying. Not advice."]
+    except Exception:
+        pass
     lines += [
         "",
         f"Contract: {token}",
