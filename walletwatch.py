@@ -64,7 +64,7 @@ def record(db, ch, pool, token, now=None):
     s = snap_sol(token) if ch == "solana" else snap_evm(ch, token)
     if not s: return False
     creator, top, cp = s
-    for w, pct in top.items(): db.execute("insert into ww_snap values (?,?,?,?,?,?)", (ch, pool, now, "top", w, pct))
+    # Dec 28: top-10 holder logging stopped (test showed no lift). Only the creator is recorded now.
     if creator and cp is not None: db.execute("insert into ww_snap values (?,?,?,?,?,?)", (ch, pool, now, "creator", creator, cp))
     db.commit(); return True
 
