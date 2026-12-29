@@ -45,3 +45,14 @@ show("score", "score", [("<65", lambda v: v < 65), ("65-75", lambda v: 65 <= v <
 show("risk", "risk", [("<=30", lambda v: v <= 30), ("31-45", lambda v: 30 < v <= 45), ("46-60", lambda v: 45 < v <= 60), (">60", lambda v: v > 60)])
 show("coin age at send", "age", [("<6h", lambda v: v < 6), ("6-12h", lambda v: 6 <= v < 12), ("12-48h", lambda v: 12 <= v < 48), (">48h", lambda v: v >= 48)])
 show("hour sent (Lagos)", "hr", [("00-06", lambda v: v < 6), ("06-12", lambda v: 6 <= v < 12), ("12-18", lambda v: 12 <= v < 18), ("18-24", lambda v: v >= 18)])
+print("\n=== SOLANA ONLY ===")
+sol = [x for x in data if x["ch"] == "solana"]
+def sbin(title, key, bins):
+    print(f"-- {title}")
+    for name, f in bins:
+        g = [x for x in sol if x[key] is not None and f(x[key])]
+        if len(g) < 5: print(f"  {name:22} n={len(g)} (too few)"); continue
+        n, m, se, w = stat(g); print(f"  {name:22} n={n:3d} | paper {m:.2f}x +/-{se:.2f} | hit 1.5x {w}%" + ("  (thin)" if n < 15 else ""))
+sbin("market cap", "fdv", [("<$100k", lambda v: v < 1e5), ("$100k-250k", lambda v: 1e5 <= v < 2.5e5), ("$250k-1M", lambda v: 2.5e5 <= v < 1e6), (">$1M", lambda v: v >= 1e6)])
+sbin("score", "score", [("<85", lambda v: v < 85), (">=85", lambda v: v >= 85)])
+sbin("age", "age", [("<6h", lambda v: v < 6), ("6h+", lambda v: v >= 6)])
