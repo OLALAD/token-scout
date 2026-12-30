@@ -105,6 +105,8 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              narrtest) python narrlog.py --test ;;
+              narrreport) python narrreport.py ;;
               narrprobe) python narrprobe.py ;;
               backtest) python backtest.py ;;
               smartwallets) python smartwallets.py ;;
@@ -216,6 +218,8 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              narrtest) python narrlog.py --test ;;
+              narrreport) python narrreport.py ;;
               narrprobe) python narrprobe.py ;;
               backtest) python backtest.py ;;
               smartwallets) python smartwallets.py ;;

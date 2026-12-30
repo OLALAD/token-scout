@@ -112,6 +112,11 @@ jobs:
         timeout-minutes: 4
         run: python walletwatch.py || true
 
+      - name: "Narrative log (log-only, token info for alerts and watches)"
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python narrlog.py || true
+
       - name: Dev watch (new launches by watched wallets)
         continue-on-error: true
         run: python devwatch.py || true
