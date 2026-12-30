@@ -32,7 +32,7 @@ BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
 NETWORKS = {"solana": None, "base": 8453, "bsc": 56, "eth": 1}   # name -> chain id
-SCAN_NETWORKS = ["solana", "bsc", "eth"]   # Base dropped Dec 11: 54 coins seen, 1 passed, 0 alerts and 0 watch in all records (it stays in NETWORKS so old Base records keep working)
+SCAN_NETWORKS = ["solana", "bsc", "eth", "base"]   # Dec 30: Base back as a WATCH-ONLY test (see BASE_TEST_WATCH_ONLY). Earlier: Base dropped Dec 11: 54 coins seen, 1 passed, 0 alerts and 0 watch in all records (it stays in NETWORKS so old Base records keep working)
 DEX_SLUG = {"solana": "solana", "base": "base", "bsc": "bsc", "eth": "ethereum"}
 CHAIN_LABEL = {"solana": "Solana", "base": "Base", "bsc": "BNB Chain",
                "eth": "Ethereum"}
@@ -755,6 +755,8 @@ def one_cycle():
                     watch_reason = (watch_reason + " + " if watch_reason else "") + f"re-alert (market cap already {up:.1f}x since the first alert)"
                     info["reasons"].append(f"Warning: this coin was already alerted at ${first_fdv[0]:,.0f} market cap and is now {up:.1f}x higher")
             # Dec 24 review: every alert above $5M market cap lost (SAKURA, MEH, FINE #2, KURO: paper 0.70x, none peaked above +20%), so those go out as a labelled HIGH RISK WATCH only.
+            if network == "base":   # Dec 30: Base test, watch-only for a few weeks
+                watch_reason = (watch_reason + " + " if watch_reason else "") + "Base test: watch only"
             if info["fdv"] > ALERT_MAX_MCAP:
                 watch_reason = (watch_reason + " + " if watch_reason else "") + "market cap above $5M"
             min_score = 50 if info.get("lane") else MIN_SCORE   # early-runner lanes get a slightly lower score bar
