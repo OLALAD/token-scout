@@ -817,6 +817,12 @@ def one_cycle():
                         info["reasons"].append(dv["note"])
                 if info["h1"] < 10:
                     shadow_log(db, network, pool, info, "weak momentum", now)
+                    try:   # Dec 30: remember the 1h change so the +10% line can be tested later (log only)
+                        db.execute("CREATE TABLE IF NOT EXISTS weakmom_log (chain TEXT, pool TEXT, ts REAL, h1 REAL, h6 REAL, h24 REAL)")
+                        db.execute("INSERT INTO weakmom_log VALUES (?,?,?,?,?,?)", (network, pool, now, info.get("h1"), info.get("h6"), info.get("h24")))
+                        db.commit()
+                    except Exception:
+                        pass
                     print("(skipped " + info["symbol"] + " on " + network + ": weak momentum, 1h change under +10%)")
                     continue
                 if info["h24"] <= -50 and info["h1"] < 50:
