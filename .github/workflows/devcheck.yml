@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              gradtest) python gradtest.py ;;
               narrtest) python narrlog.py --test ;;
               narrreport) python narrreport.py ;;
               narrprobe) python narrprobe.py ;;
@@ -218,6 +219,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              gradtest) python gradtest.py ;;
               narrtest) python narrlog.py --test ;;
               narrreport) python narrreport.py ;;
               narrprobe) python narrprobe.py ;;
