@@ -13,16 +13,21 @@ def get(url, params=None):
         if r.status_code == 200: return r.json()
         time.sleep(4)
     return {}
-seen = {}; scanned = 0
+seen = {}; scanned = 0; names_seen = []
 for net in ("solana", "eth", "bsc", "base"):
     for kind, url, prm in (("trending 1h", f"{GT}/networks/{net}/trending_pools", {"duration": "1h"}),
                            ("trending 6h", f"{GT}/networks/{net}/trending_pools", {"duration": "6h"}),
-                           ("most active", f"{GT}/networks/{net}/pools", {"sort": "h24_tx_count_desc", "page": 1}),
-                           ("new", f"{GT}/networks/{net}/new_pools", {"page": 1})):
+                           ("most active p1", f"{GT}/networks/{net}/pools", {"sort": "h24_tx_count_desc", "page": 1}),
+                           ("most active p2", f"{GT}/networks/{net}/pools", {"sort": "h24_tx_count_desc", "page": 2}),
+                           ("most active p3", f"{GT}/networks/{net}/pools", {"sort": "h24_tx_count_desc", "page": 3}),
+                           ("new p1", f"{GT}/networks/{net}/new_pools", {"page": 1}),
+                           ("new p2", f"{GT}/networks/{net}/new_pools", {"page": 2}),
+                           ("new p3", f"{GT}/networks/{net}/new_pools", {"page": 3})):
         scanned += 1
         for p in (get(url, prm).get("data") or []):
             a = p.get("attributes") or {}
             nm = a.get("name") or ""
+            names_seen.append(nm)
             if not EMO.search(nm): continue
             key = (net, a.get("address"))
             if key in seen: continue
@@ -31,7 +36,8 @@ for net in ("solana", "eth", "bsc", "base"):
             seen[key] = dict(net=net, name=nm, fdv=float(a.get("fdv_usd") or a.get("market_cap_usd") or 0), liq=float(a.get("reserve_in_usd") or 0),
                              created=a.get("pool_created_at"), h1=float(pc.get("h1") or 0), h6=float(pc.get("h6") or 0), h24=float(pc.get("h24") or 0),
                              buys=tx.get("buys"), sells=tx.get("sells"), buyers=tx.get("buyers"), token=base, pool=a.get("address"), src=kind)
-print(f"pool lists scanned: {scanned} | coins with an emoji in the name: {len(seen)}")
+print(f"pool lists scanned: {scanned} | pools checked: {len(names_seen)} | coins with an emoji in the name: {len(seen)}")
+print("sample of non-ASCII names:", [n for n in names_seen if any(ord(ch) > 127 for ch in n)][:12])
 def age_h(c):
     try: return (time.time() - time.mktime(time.strptime(c[:19], "%Y-%m-%dT%H:%M:%S")) + time.timezone) / 3600
     except Exception: return None
