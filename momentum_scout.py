@@ -815,7 +815,11 @@ def one_cycle():
                     info["risk"] += dv["risk_add"]
                     if dv["note"]:
                         info["reasons"].append(dv["note"])
-                if info["h1"] < 10:
+                if 5 <= info["h1"] < 10:
+                    # Dec 31 trial: 1h change between +5% and +10% is sent as a labelled HIGH RISK WATCH (never an alert), tracked like every watch.
+                    watch_reason = (watch_reason + " + " if watch_reason else "") + "weak momentum"
+                    print("(high-risk watch candidate " + info["symbol"] + " on " + network + ": weak momentum, 1h change " + f"{info['h1']:+.0f}%" + ")")
+                if info["h1"] < 5:
                     shadow_log(db, network, pool, info, "weak momentum", now)
                     try:   # Dec 30: remember the 1h change so the +10% line can be tested later (log only)
                         db.execute("CREATE TABLE IF NOT EXISTS weakmom_log (chain TEXT, pool TEXT, ts REAL, h1 REAL, h6 REAL, h24 REAL)")
@@ -823,7 +827,7 @@ def one_cycle():
                         db.commit()
                     except Exception:
                         pass
-                    print("(skipped " + info["symbol"] + " on " + network + ": weak momentum, 1h change under +10%)")
+                    print("(skipped " + info["symbol"] + " on " + network + ": weak momentum, 1h change under +5%)")
                     continue
                 if info["h24"] <= -50 and info["h1"] < 50:
                     shadow_log(db, network, pool, info, "falling knife", now)
