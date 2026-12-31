@@ -72,6 +72,10 @@ parts = [
     cut(run("candidates.py"), 1000),
 ]
 body = "\n\n".join(p for p in parts if p)[:3900]
+# Dec 31: the rule scorecard goes out as its own message once a week (Sunday report), or on demand with FORCE_SCORECARD=1
+score_body = ""
+if time.localtime().tm_wday == 6 or os.getenv("FORCE_SCORECARD") == "1":
+    score_body = cut(run("scorecard.py"), 3500)
 
 if not TOKEN or not CHAT:
     print(body)
@@ -92,6 +96,12 @@ for attempt in range(4):
 if r is None:
     raise SystemExit("telegram not reachable, will try again next run")
 print("telegram:", r.status_code)
+if r.status_code == 200 and score_body:
+    try:
+        requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+                      data={"chat_id": CHAT, "parse_mode": "HTML", "text": "<pre>" + html.escape(score_body) + "</pre>"}, timeout=20)
+    except Exception as e:
+        print("scorecard send failed:", type(e).__name__)
 if r.status_code == 200 and not force:
     db.execute("INSERT OR IGNORE INTO daily_sent VALUES (?)", (today,))
     db.commit()

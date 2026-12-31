@@ -36,7 +36,7 @@ def stats(since, label):
         dead += (x < 0.3 or (liq is not None and liq < 3000))
     if not n: return label + ": no settled alerts yet"
     pct = lambda k: f"{100 * k // n}%"
-    return f"{label}: {n} alerts | reached 1.5x: {peak15} ({pct(peak15)}) | reached 2x: {peak2} ({pct(peak2)}) | last price above alert: {up} ({pct(up)}) | dead: {dead} ({pct(dead)})"
+    return f"{label}: {n} alerts | peaked at 1.5x: {peak15} ({pct(peak15)}) | peaked at 2x: {peak2} ({pct(peak2)}) | last price above alert: {up} ({pct(up)}) | dead: {dead} ({pct(dead)})"
 def paper(since, label, tp=1.5, sl=0.30):
     """Approximate paper result of 'sell at 1.5x, stop at -30%', from our saved price checks (no fees, no slippage, entry at alert price)."""
     tot = n = wins = 0
@@ -63,6 +63,7 @@ print("SCOREBOARD (alerts older than 3h)")
 print(stats(now - 86400, "last 24h"))
 print(stats(now - 7 * 86400, "last 7 days"))
 print(stats(0, "all time"))
+print("(peaks only, not profit. The PAPER number below is the honest one)")
 print("PAPER TEST: sell at 1.5x or stop at -30% (1.00x = break even, approx, no fees)")
 print(paper(now - 86400, "last 24h"))
 print(paper(now - 7 * 86400, "last 7 days"))
