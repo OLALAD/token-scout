@@ -509,6 +509,7 @@ def eth_radar(db):
         return []
 
 
+_vol_last = {}
 RADAR_MIN_AGE_H = 6      # Dec 18 (user decision): ETH radar feeds only pass pools that are 6h+ old, same idea as the Solana 6h rule
 
 def pool_age_h(a):
@@ -693,6 +694,36 @@ def one_cycle():
                     if a.get('address') and a['address'] not in pools:
                         pools[a['address']] = (p, a)
                         lowcap.add(a['address'])
+        # Dec 31: volume-list feed (Solana and BNB). The trending lists can miss coins that fit our rules (covercheck: 4 of 9 fitting pools never scored).
+        # Pools from GeckoTerminal's most active lists (24h volume and 24h transactions) that already pass age, liquidity and +10% 1h go through the same
+        # normal checks and rules as everything else. Throttled to one refresh per chain every ~8 minutes. Logged in volfeed_log for the review.
+        volfeed = set()
+        if network in ("solana", "bsc"):
+            try:
+                global _vol_last
+                if time.time() - _vol_last.get(network, 0) >= 450:
+                    _vol_last[network] = time.time()
+                    db.execute("CREATE TABLE IF NOT EXISTS volfeed_log (chain TEXT, pool TEXT, symbol TEXT, ts REAL, fdv REAL, h1 REAL)")
+                    for sort, page in (("h24_volume_usd_desc", 1), ("h24_volume_usd_desc", 2), ("h24_tx_count_desc", 1)):
+                        data = get_json(f"{GT}/networks/{network}/pools", {"sort": sort, "page": page})
+                        if not data:
+                            continue
+                        for p in data.get("data", []):
+                            a = p.get("attributes") or {}
+                            ad = a.get("address")
+                            pc = a.get("price_change_percentage") or {}
+                            if ad and ad not in pools and ad not in volfeed and num(a.get("reserve_in_usd")) >= 15000 and num(pc.get("h1")) >= 10 \
+                                    and pool_age_h(a) >= RADAR_MIN_AGE_H:
+                                pools[ad] = (p, a)
+                                volfeed.add(ad)
+                                if not db.execute("SELECT 1 FROM volfeed_log WHERE chain=? AND pool=?", (network, ad)).fetchone():
+                                    db.execute("INSERT INTO volfeed_log VALUES (?,?,?,?,?,?)", (network, ad, (a.get("name") or "")[:30], time.time(),
+                                               num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), num(pc.get("h1"))))
+                    db.commit()
+                    if volfeed:
+                        print(f"[volume feed] {len(volfeed)} extra pools on {network} added to the normal checks")
+            except Exception as e:
+                print("volume feed failed:", type(e).__name__)
         rejected = Counter()
         passed = 0
         for pool, (p, a) in pools.items():
