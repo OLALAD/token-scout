@@ -723,6 +723,9 @@ def one_cycle():
                                     db.execute("INSERT INTO volfeed_log VALUES (?,?,?,?,?,?)", (network, ad, (a.get("name") or "")[:30], time.time(),
                                                num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), num(pc.get("h1"))))
                     db.commit()
+                    db.execute("CREATE TABLE IF NOT EXISTS volfeed_check (chain TEXT, ts REAL, fetched INTEGER, fit INTEGER, new INTEGER)")
+                    db.execute("INSERT INTO volfeed_check VALUES (?,?,?,?,?)", (network, time.time(), fetched, fit_now, len(volfeed)))
+                    db.commit()
                     print(f"[volume feed check] {network}: {fetched} pools read, {fit_now} fit age/liquidity/+10%, {len(volfeed)} new to the scanner")
                     if volfeed:
                         print(f"[volume feed] {len(volfeed)} extra pools on {network} added to the normal checks")
