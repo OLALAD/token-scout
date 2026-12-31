@@ -53,5 +53,24 @@ for k, n, m, e in sorted([r for r in res if r[1] >= 10], key=lambda r: -r[1]):
     elif m - e > 1.0: v = "HURTING? (blocked coins profited)"
     else: v = "unclear"
     out.append(f"{nm:30} {n:3d} coins | {m:.2f}x +/-{e:.2f} | {v}" if m is not None else f"{nm:30} {n:3d} coins | {v}")
+
+# Dec 31: narrative / community groups (coins we alerted or watched, with token info logged by narrlog.py)
+try:
+    data = []
+    for tb, pt in (("momentum_alerts", "alert_prices"), ("watch_alerts", "shadow_prices")):
+        for ch, pool, sent, p0 in db.execute(f"select chain,pool,sent_at,price_usd from {tb} where price_usd>0 and sent_at<?", (now - 6 * 3600,)):
+            nr = db.execute("select twitter,telegram,website,got_info from narr_log where chain=? and pool=?", (ch, pool)).fetchone()
+            if not nr or not nr[3]: continue
+            rows = db.execute(f"select ts,price_usd,liquidity from {pt} where chain=? and pool=? and ts>=? order by ts", (ch, pool, sent)).fetchall()
+            r = sim(rows, p0) if rows else None
+            if r is not None: data.append((bool(nr[0]), bool(nr[1]), bool(nr[2]), r))
+    out.append("")
+    out.append(f"NARRATIVE CHECK (alerted/watched coins with logged info: {len(data)}; needs 20+ per group to mean anything)")
+    for title, f in (("Has X, website or Telegram", lambda d: d[0] or d[1] or d[2]), ("Has X handle", lambda d: d[0]), ("Has website", lambda d: d[2])):
+        for lab, g in (("yes", [d[3] for d in data if f(d)]), ("no ", [d[3] for d in data if not f(d)])):
+            n, m, e = stat(g)
+            out.append(f"{title[:27]:27} {lab} {n:3d} coins | " + (f"{m:.2f}x +/-{e:.2f}" if m is not None and n >= 5 else "too few") + ("  (thin)" if n < 20 else ""))
+except Exception as ex:
+    out.append("narrative check failed: " + type(ex).__name__)
 out.append("Note: coins that die at once can lack price data, so numbers lean a little positive. Small samples. Not advice.")
 print("\n".join(out))
