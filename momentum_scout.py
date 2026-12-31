@@ -704,6 +704,7 @@ def one_cycle():
                 if time.time() - _vol_last.get(network, 0) >= 450:
                     _vol_last[network] = time.time()
                     db.execute("CREATE TABLE IF NOT EXISTS volfeed_log (chain TEXT, pool TEXT, symbol TEXT, ts REAL, fdv REAL, h1 REAL)")
+                    fetched = fit_now = 0
                     for sort, page in (("h24_volume_usd_desc", 1), ("h24_volume_usd_desc", 2), ("h24_tx_count_desc", 1)):
                         data = get_json(f"{GT}/networks/{network}/pools", {"sort": sort, "page": page})
                         if not data:
@@ -712,6 +713,8 @@ def one_cycle():
                             a = p.get("attributes") or {}
                             ad = a.get("address")
                             pc = a.get("price_change_percentage") or {}
+                            fetched += 1
+                            fit_now += bool(ad and num(a.get("reserve_in_usd")) >= 15000 and num(pc.get("h1")) >= 10 and pool_age_h(a) >= RADAR_MIN_AGE_H)
                             if ad and ad not in pools and ad not in volfeed and num(a.get("reserve_in_usd")) >= 15000 and num(pc.get("h1")) >= 10 \
                                     and pool_age_h(a) >= RADAR_MIN_AGE_H:
                                 pools[ad] = (p, a)
@@ -720,6 +723,7 @@ def one_cycle():
                                     db.execute("INSERT INTO volfeed_log VALUES (?,?,?,?,?,?)", (network, ad, (a.get("name") or "")[:30], time.time(),
                                                num(a.get("fdv_usd")) or num(a.get("market_cap_usd")), num(pc.get("h1"))))
                     db.commit()
+                    print(f"[volume feed check] {network}: {fetched} pools read, {fit_now} fit age/liquidity/+10%, {len(volfeed)} new to the scanner")
                     if volfeed:
                         print(f"[volume feed] {len(volfeed)} extra pools on {network} added to the normal checks")
             except Exception as e:
