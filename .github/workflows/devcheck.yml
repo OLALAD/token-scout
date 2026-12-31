@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              covercheck) python covercheck.py ;;
               scorecard) python scorecard.py ;;
               gatecount) python gatecount.py ;;
               whynot) python whynot.py ;;
@@ -231,6 +232,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              covercheck) python covercheck.py ;;
               scorecard) python scorecard.py ;;
               gatecount) python gatecount.py ;;
               whynot) python whynot.py ;;
