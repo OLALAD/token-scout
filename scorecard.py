@@ -45,9 +45,10 @@ res = []
 for k, s in by.items():
     n, m, e = stat([x[2] for x in s])
     res.append((k, n, m, e))
-for k, n, m, e in sorted(res, key=lambda r: -r[1]):
+for k, n, m, e in sorted([r for r in res if r[1] >= 10], key=lambda r: -r[1]):
     nm = NAMES.get(k, k)[:30]
-    if n < 20 or m is None: v = "too few coins"
+    if k in ("security check", "safety check (authority/sellability)"): v = "keep: blocked prices are often honeypot illusions"
+    elif n < 20 or m is None: v = "too few coins"
     elif m + e < 0.95: v = "WORKING (blocked coins lost)"
     elif m - e > 1.0: v = "HURTING? (blocked coins profited)"
     else: v = "unclear"
