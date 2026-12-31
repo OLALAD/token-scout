@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              whynot) python whynot.py ;;
               funnel) python funnel.py ;;
               lastalerts) python lastalerts.py ;;
               emojicheck) python emojicheck.py ;;
@@ -228,6 +229,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              whynot) python whynot.py ;;
               funnel) python funnel.py ;;
               lastalerts) python lastalerts.py ;;
               emojicheck) python emojicheck.py ;;
