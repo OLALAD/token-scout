@@ -705,8 +705,12 @@ def one_cycle():
                     _vol_last[network] = time.time()
                     db.execute("CREATE TABLE IF NOT EXISTS volfeed_log (chain TEXT, pool TEXT, symbol TEXT, ts REAL, fdv REAL, h1 REAL)")
                     fetched = fit_now = 0
-                    for sort, page in (("h24_volume_usd_desc", 1), ("h24_volume_usd_desc", 2), ("h24_tx_count_desc", 1)):
-                        data = get_json(f"{GT}/networks/{network}/pools", {"sort": sort, "page": page})
+                    # Jan 1: also the busiest pools of each big exchange on its own (a coin can rank low on the whole chain but high on its exchange)
+                    dex_lists = {"solana": ["raydium", "raydium-clmm", "meteora", "meteora-damm-v2"], "bsc": ["pancakeswap_v2", "pancakeswap-v3-bsc"]}[network]
+                    feeds = [(f"{GT}/networks/{network}/pools", {"sort": sort, "page": page}) for sort, page in (("h24_volume_usd_desc", 1), ("h24_volume_usd_desc", 2), ("h24_tx_count_desc", 1))]
+                    feeds += [(f"{GT}/networks/{network}/dexes/{dx}/pools", {"sort": "h24_volume_usd_desc"}) for dx in dex_lists]
+                    for feed_url, feed_params in feeds:
+                        data = get_json(feed_url, feed_params)
                         if not data:
                             continue
                         for p in data.get("data", []):
