@@ -105,6 +105,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              dextest) python dextest.py ;;
               dexlist) python dexlist.py ;;
               volcheck) python volcheck.py ;;
               covercheck) python covercheck.py ;;
@@ -234,6 +235,7 @@ jobs:
               blockliq) python blockliq.py ;;
               chainvalue) python chainvalue.py ;;
               alertlook) python alertlook.py ;;
+              dextest) python dextest.py ;;
               dexlist) python dexlist.py ;;
               volcheck) python volcheck.py ;;
               covercheck) python covercheck.py ;;
