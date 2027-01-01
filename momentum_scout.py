@@ -711,6 +711,10 @@ def one_cycle():
                     feeds += [(f"{GT}/networks/{network}/dexes/{dx}/pools", {"sort": "h24_volume_usd_desc"}) for dx in dex_lists]
                     for feed_url, feed_params in feeds:
                         data = get_json(feed_url, feed_params)
+                        if not data:   # Jan 1: Solana's per-exchange lists came back empty (rate limit right after the trending calls): wait and try once more
+                            time.sleep(CALL_GAP * 3)
+                            data = get_json(feed_url, feed_params)
+                        time.sleep(CALL_GAP)
                         if not data:
                             continue
                         for p in data.get("data", []):
